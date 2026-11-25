@@ -1,4 +1,6 @@
+using System.ComponentModel.DataAnnotations.Schema;
 using WebScout.Web.Common.Domain;
+using WebScout.Web.Features.Identity.Domain;
 
 namespace WebScout.Web.Features.Orders.Domain;
 
@@ -53,9 +55,14 @@ public class PedidoMaterial : IEntidadOrganizacion
     public string? EducandoNombre { get; set; }
 
     /// <summary>
-    /// Rama educativa del educando (Castores, Lobatos, Tropa, Escultas, Rovers).
+    /// Sección del educando en el momento de cursar el pedido. Nula en los pedidos «para la familia»,
+    /// que no pertenecen a ninguna sección y solo gestiona quien tiene alcance global.
     /// </summary>
-    public string? RamaEducativa { get; set; }
+    public RamaScout? Rama { get; set; }
+
+    /// <summary>Nombre de la sección para mostrar; nulo si el pedido no tiene sección.</summary>
+    [NotMapped]
+    public string? RamaEducativa => Rama is null or RamaScout.Ninguna ? null : Rama.Value.ObtenerNombre();
 
     /// <summary>
     /// Estado actual en la máquina de 6 estados (RF50).

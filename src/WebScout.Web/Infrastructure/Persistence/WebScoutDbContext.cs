@@ -364,7 +364,6 @@ public class WebScoutDbContext : IdentityDbContext<UsuarioScout, RolScout, Guid>
             b.Property(p => p.SolicitanteEmail).HasMaxLength(256).IsRequired();
             b.Property(p => p.SolicitanteTelefono).HasMaxLength(50);
             b.Property(p => p.EducandoNombre).HasMaxLength(150);
-            b.Property(p => p.RamaEducativa).HasMaxLength(50);
             b.Property(p => p.MotivoEstado).HasMaxLength(1000);
             b.Property(p => p.ObservacionesFamilia).HasMaxLength(1000);
             b.Property(p => p.NotasInternasKraal).HasMaxLength(1000);
@@ -376,6 +375,7 @@ public class WebScoutDbContext : IdentityDbContext<UsuarioScout, RolScout, Guid>
             b.HasIndex(p => new { p.OrganizacionId, p.CodigoPedido }).IsUnique();
             b.HasIndex(p => new { p.OrganizacionId, p.UsuarioId });
             b.HasIndex(p => new { p.OrganizacionId, p.Estado });
+            b.HasIndex(p => new { p.OrganizacionId, p.Rama });
             b.HasIndex(p => new { p.OrganizacionId, p.FechaSolicitudUtc });
 
             b.HasMany(p => p.Lineas)

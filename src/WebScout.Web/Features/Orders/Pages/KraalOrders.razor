@@ -9,6 +9,7 @@
 @using WebScout.Web.Infrastructure.Tenancy
 @attribute [Authorize(Roles = RolesScout.AreaKraal)]
 @inject IServicioPedidosMaterial ServicioPedidos
+@inject WebScout.Web.Features.Identity.Services.IServicioAlcanceSeccion ServicioAlcance
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject AuthenticationStateProvider AuthStateProvider
@@ -27,6 +28,12 @@
                 <MudText Typo="Typo.caption" Class="mud-text-secondary">
                     Intendencia y Aprovisionamiento
                 </MudText>
+                @if (!_alcance.EsGlobal && _alcance.GestionaAlgunaSeccion)
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Lock">
+                        Sección: @_alcance.Rama?.ObtenerNombre()
+                    </MudChip>
+                }
             </div>
             <MudText Typo="Typo.h5" Style="font-weight: 800; color: #0F172A;">
                 Bandeja de Pedidos de Material Scout
@@ -54,6 +61,13 @@
             </MudButton>
         </div>
     </div>
+
+    @if (!_cargando && !_alcance.GestionaAlgunaSeccion)
+    {
+        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="mb-5">
+            Los pedidos de material los gestionan el coordinador de cada sección y la Coordinación del grupo. Si necesitas consultar un pedido, pídeselo al coordinador de tu sección.
+        </MudAlert>
+    }
 
     <!-- TARJETAS DE MÉTRICAS KPI QUE ACTÚAN COMO SELECTOR INTERACTIVO DIRECTO -->
     <MudGrid Spacing="3" Class="mb-6">
@@ -611,10 +625,14 @@
 
     private string _scouterUsuario = string.Empty;
 
+    // El servidor ya limita los pedidos al alcance; aquí solo se refleja en la interfaz
+    private WebScout.Web.Features.Identity.Services.AlcanceSeccion _alcance = WebScout.Web.Features.Identity.Services.AlcanceSeccion.Ninguno;
+
     protected override async Task OnInitializedAsync()
     {
         var authState = await AuthStateProvider.GetAuthenticationStateAsync();
         _scouterUsuario = authState.User.Identity?.Name ?? "Scouter Kraal";
+        _alcance = await ServicioAlcance.ObtenerAlcanceAsync();
         await CargarDatosAsync();
     }
 

@@ -70,7 +70,7 @@ public class OrderMaterialServiceTests : IDisposable
 
         var db = new WebScoutDbContext(_options, tenant);
         var audit = new ServicioAuditoria(db, tenant, new HttpContextAccessor(), NullLogger<ServicioAuditoria>.Instance);
-        var service = new ServicioPedidosMaterial(db, audit, NullLogger<ServicioPedidosMaterial>.Instance);
+        var service = new ServicioPedidosMaterial(db, audit, NullLogger<ServicioPedidosMaterial>.Instance, AlcanceFijo.Global);
 
         return (db, tenant, service, audit);
     }
