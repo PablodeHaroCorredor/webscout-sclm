@@ -906,9 +906,8 @@ namespace WebScout.Web.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("OrganizacionId")
                         .HasColumnType("uuid");
 
-                    b.Property<string>("RamaEducativa")
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
+                    b.Property<int?>("Rama")
+                        .HasColumnType("integer");
 
                     b.Property<string>("SolicitanteEmail")
                         .IsRequired()
@@ -939,6 +938,8 @@ namespace WebScout.Web.Infrastructure.Persistence.Migrations
                     b.HasIndex("OrganizacionId", "Estado");
 
                     b.HasIndex("OrganizacionId", "FechaSolicitudUtc");
+
+                    b.HasIndex("OrganizacionId", "Rama");
 
                     b.HasIndex("OrganizacionId", "UsuarioId");
 

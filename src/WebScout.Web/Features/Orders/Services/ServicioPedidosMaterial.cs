@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using WebScout.Web.Features.Audit.Services;
+using WebScout.Web.Features.Identity.Domain;
+using WebScout.Web.Features.Identity.Services;
 using WebScout.Web.Features.Orders.Domain;
 using WebScout.Web.Features.Participants.Domain;
 using WebScout.Web.Infrastructure.Persistence;
@@ -15,17 +17,45 @@ public class ServicioPedidosMaterial : IServicioPedidosMaterial
     private readonly IServicioAuditoria _auditoria;
     private readonly IWebHostEnvironment? _environment;
     private readonly ILogger<ServicioPedidosMaterial> _logger;
+    private readonly IServicioAlcanceSeccion _alcance;
+
+    // Misma respuesta para «no existe» y «fuera de su sección»: no se confirma la existencia de pedidos ajenos
+    private const string PedidoNoDisponible = "El pedido no existe o no pertenece a su sección.";
 
     public ServicioPedidosMaterial(
         WebScoutDbContext dbContext,
         IServicioAuditoria auditoria,
         ILogger<ServicioPedidosMaterial> logger,
+        IServicioAlcanceSeccion alcance,
         IWebHostEnvironment? environment = null)
     {
         _dbContext = dbContext;
         _auditoria = auditoria;
         _logger = logger;
+        _alcance = alcance;
         _environment = environment;
+    }
+
+    /// <summary>
+    /// Limita una consulta de pedidos a lo que gestiona el usuario actual: todo el grupo con alcance global,
+    /// solo su sección si es Coordinador de sección y nada en cualquier otro caso (incluido un Scouter sin coordinación).
+    /// Los pedidos sin sección («para la familia») quedan reservados al alcance global.
+    /// </summary>
+    private async Task<IQueryable<PedidoMaterial>> AplicarAlcanceKraalAsync(IQueryable<PedidoMaterial> consulta)
+    {
+        var alcance = await _alcance.ObtenerAlcanceAsync();
+        if (alcance.EsGlobal)
+        {
+            return consulta;
+        }
+
+        if (!alcance.GestionaAlgunaSeccion)
+        {
+            return consulta.Where(p => false);
+        }
+
+        var rama = alcance.Rama;
+        return consulta.Where(p => p.Rama == rama);
     }
 
     public async Task<List<ProductoMaterial>> ObtenerCatalogoAsync(Guid organizacionId, bool soloActivos = true, CancellationToken ct = default)
@@ -139,14 +169,14 @@ public class ServicioPedidosMaterial : IServicioPedidosMaterial
 
         // Obtener datos del educando si aplica
         string? educandoNombre = null;
-        string? ramaEducativa = null;
+        RamaScout? rama = null;
         if (dto.EducandoId.HasValue)
         {
             var educando = await _dbContext.Educandos.FirstOrDefaultAsync(e => e.Id == dto.EducandoId.Value && e.Activo &&
                 e.Tutelas.Any(t => t.TutorId == usuarioId && t.AccesoPortal), ct)
                 ?? throw new InvalidOperationException("El educando no está disponible.");
             educandoNombre = educando.NombreCompleto;
-            ramaEducativa = educando.RamaActual.ToString();
+            rama = educando.RamaActual == RamaScout.Ninguna ? null : educando.RamaActual;
         }
 
         // Cargar productos para tomar instantánea de precios
@@ -171,7 +201,7 @@ public class ServicioPedidosMaterial : IServicioPedidosMaterial
             SolicitanteTelefono = solicitanteTelefono,
             EducandoId = dto.EducandoId,
             EducandoNombre = educandoNombre,
-            RamaEducativa = ramaEducativa,
+            Rama = rama,
             Estado = EstadoPedidoMaterial.Solicitado,
             ObservacionesFamilia = dto.Observaciones,
             FechaSolicitudUtc = DateTime.UtcNow,
@@ -234,8 +264,8 @@ public class ServicioPedidosMaterial : IServicioPedidosMaterial
             throw new InvalidOperationException($"No se encontró el pedido con identificador '{pedidoId}'.");
         }
 
-        // Verificar pertenencia o rol administrativo
-        if (pedido.UsuarioId != usuarioId && !_dbContext.Users.Any(u => u.Id == usuarioId))
+        // Solo el solicitante cancela por esta vía; el Kraal usa el cambio de estado, sujeto al alcance por sección
+        if (pedido.UsuarioId != usuarioId)
         {
             throw new UnauthorizedAccessException("No tienes autorización para cancelar este pedido.");
         }
@@ -314,9 +344,9 @@ public class ServicioPedidosMaterial : IServicioPedidosMaterial
 
     public async Task<List<PedidoMaterial>> ObtenerPedidosKraalAsync(Guid organizacionId, FiltroPedidosKraalDto? filtro = null, CancellationToken ct = default)
     {
-        var query = _dbContext.PedidosMaterial
+        var query = await AplicarAlcanceKraalAsync(_dbContext.PedidosMaterial
             .Include(p => p.Lineas)
-            .Where(p => p.OrganizacionId == organizacionId);
+            .Where(p => p.OrganizacionId == organizacionId));
 
         if (filtro != null)
         {
@@ -358,8 +388,8 @@ public class ServicioPedidosMaterial : IServicioPedidosMaterial
 
     public async Task<ResumenPedidosKraalDto> ObtenerResumenKraalAsync(Guid organizacionId, CancellationToken ct = default)
     {
-        var lista = await _dbContext.PedidosMaterial
-            .Where(p => p.OrganizacionId == organizacionId)
+        var lista = await (await AplicarAlcanceKraalAsync(_dbContext.PedidosMaterial
+                .Where(p => p.OrganizacionId == organizacionId)))
             .Select(p => p.Estado)
             .ToListAsync(ct);
 
@@ -378,9 +408,10 @@ public class ServicioPedidosMaterial : IServicioPedidosMaterial
         var pedido = await _dbContext.PedidosMaterial
             .FirstOrDefaultAsync(p => p.Id == pedidoId, ct);
 
-        if (pedido == null)
+        var alcance = await _alcance.ObtenerAlcanceAsync();
+        if (pedido == null || !alcance.PuedeGestionar(pedido.Rama ?? RamaScout.Ninguna))
         {
-            throw new InvalidOperationException($"No se encontró el pedido con identificador '{pedidoId}'.");
+            throw new InvalidOperationException(PedidoNoDisponible);
         }
 
         var estadoAnterior = pedido.Estado;
@@ -408,9 +439,9 @@ public class ServicioPedidosMaterial : IServicioPedidosMaterial
 
     public async Task<(byte[] CsvBytes, string NombreArchivo)> GenerarCsvAprovisionamientoAsync(Guid organizacionId, List<Guid>? pedidosIds = null, CancellationToken ct = default)
     {
-        var query = _dbContext.PedidosMaterial
+        var query = await AplicarAlcanceKraalAsync(_dbContext.PedidosMaterial
             .Include(p => p.Lineas)
-            .Where(p => p.OrganizacionId == organizacionId);
+            .Where(p => p.OrganizacionId == organizacionId));
 
         if (pedidosIds != null && pedidosIds.Count > 0)
         {
