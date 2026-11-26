@@ -12,6 +12,7 @@ using WebScout.Web.Features.Inscriptions.Endpoints;
 using WebScout.Web.Features.Orders;
 using WebScout.Web.Features.Orders.Endpoints;
 using WebScout.Web.Features.Participants;
+using WebScout.Web.Features.Participants.Tutores;
 using WebScout.Web.Infrastructure.Outbox;
 using WebScout.Web.Infrastructure.Security;
 using WebScout.Web.Infrastructure.Tenancy;
@@ -100,6 +101,7 @@ app.MapStaticAssets();
 
 // Endpoints de autenticación (Login, Logout, QuickLogin)
 app.MapIdentityEndpoints();
+app.MapActivacionTutor();
 
 // Endpoints de descarga segura de justificantes bancarios
 app.MapJustificanteEndpoints();

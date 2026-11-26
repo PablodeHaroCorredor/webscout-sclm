@@ -1,0 +1,24 @@
+@using Microsoft.AspNetCore.Components.Web
+
+<a href="@Href" target="_top" data-enhance-nav="false" @ref="_enlace"
+   class="mud-button-root mud-button mud-button-text mud-button-text-primary"
+   aria-label="@($"Abrir ficha de {Nombre}")">Abrir ficha</a>
+
+@code {
+    [Parameter, EditorRequired] public string Href { get; set; } = "";
+    [Parameter, EditorRequired] public string Nombre { get; set; } = "";
+    [Parameter] public bool RecuperarFoco { get; set; }
+
+    private ElementReference _enlace;
+    private bool _focoRecuperado;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!RecuperarFoco) _focoRecuperado = false;
+        else if (!_focoRecuperado)
+        {
+            _focoRecuperado = true;
+            await _enlace.FocusAsync();
+        }
+    }
+}

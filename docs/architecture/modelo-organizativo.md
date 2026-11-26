@@ -14,9 +14,9 @@ La plataforma Web Scout estructura la vida asociativa a través de un modelo org
 | **Organización (Tenant)** | Grupo scout federado en Scouts de Castilla-La Mancha (SCLM). Constituye la frontera estricta de aislamiento lógico de datos y seguridad. | `ScoutTenant` / `OrganizationId` |
 | **Identidad Corporativa** | Colores corporativos, configuración de pañoleta (fondo, ribete, cinta), escudo y datos jurídicos del grupo (CIF, sede). | Propiedades de configuración en Tenant |
 | **Cuenta de Usuario** | Persona física autenticada en el sistema mediante ASP.NET Core Identity. Dispone de credenciales, roles y pertenencia a un grupo scout. | `ScoutUser` (`IdentityUser<Guid>`) |
-| **Roles de Pertenencia** | Perfiles funcionales dentro del grupo: `Familia` (tutores legales), `Scouter` (educadores scouts), `Coordinacion` (jefatura de grupo) y `Administracion`. | `ScoutRoles` / `ScoutRole` |
+| **Roles de Pertenencia** | Perfiles funcionales dentro del grupo: `Familia`, `Scouter`, `Coordinacion`, `Administracion` y `Secretaria`. | `RolesScout` / `RolScout` |
 | **Rama o Sección** | Unidades pedagógicas por grupos de edad: `Castores` (6-8 años), `Manada` (8-11), `Tropa` (11-14), `Escultas` (14-17) y `Clan` (17-21). | `ScoutBranch` (Enum y catálogo de sección) |
-| **Educando (Menor)** | Miembro juvenil activo del grupo scout. Es una **entidad permanente**, vinculada a su tutor legal (`ScoutUser`) y asignada a una rama específica. | `ScoutParticipant` |
+| **Educando (Menor)** | Miembro juvenil permanente, con un contacto principal, tutelas con permisos individuales e historial de rama por ronda. | `Educando`, `TutelaEducando`, `InscripcionRonda` |
 | **Ficha Médica Anual** | Expediente sanitario y clínico del educando: alergias, intolerancias, medicación activa, CIP de salud, natación y teléfonos de emergencia. | `ParticipantHealthRecord` |
 | **Inscripción a Actividad** | Registro formal de participación de un educando en un campamento o salida; consolida la validación sanitaria, la autorización legal y el pago. | `ActivityInscription` |
 
@@ -125,11 +125,11 @@ classDiagram
    - Las consultas en base de datos están protegidas por *Global Query Filters* en Entity Framework Core.
    - Un usuario jamás puede ver ni interactuar con educandos, inscripciones o actividades pertenecientes a otro grupo scout federado.
 2. **Pertenencia Familiar y Tutela Legal**:
-   - Un `ScoutParticipant` (educando) pertenece inequívocamente al tutor legal (`ScoutUser` con rol `Familia`) que ostenta su patria potestad o tutela.
-   - Solo el tutor legal acreditado (o la Coordinación / Secretaría del grupo en casos excepcionales) puede actualizar los datos personales y la Ficha Médica del menor.
+   - Un educando puede tener varios tutores del mismo grupo. Cada tutela registra el vínculo y los permisos de acceso al portal, autorización de actividades y comunicaciones. El autor de una inscripción se registra en su expediente.
+   - Secretaría y Coordinación gestionan los datos administrativos. La familia actualiza la ficha médica mediante una tutela con acceso al portal. La lectura del Kraal requiere su propio alcance por sección.
 3. **Persistencia y Ciclo de Vida del Educando**:
    - El educando no es un conjunto de cadenas de texto efímero en un formulario. Su expediente perdura a lo largo de las rondas solares.
-   - Cuando un menor cumple la edad de paso de rama (ej. de Manada a Tropa), se actualiza su `CurrentBranch` conservando todo su histórico médico y de salidas previas.
+   - La rama activa se registra en la ronda configurada por el grupo. Se conservan los registros de las rondas anteriores y la baja conserva su fecha y motivo. El número ASDE es único en el grupo entre educandos y cuentas adultas.
 4. **Segmentación del Kraal por Rama**:
    - Un Scouter asignado a una rama (ej. `AssignedBranch = ScoutBranch.Manada`) tiene acceso de lectura y revisión circunscrito a los educandos e inscripciones de dicha rama.
    - La visualización de actividades generales de grupo no otorga a un scouter de Manada acceso a las inscripciones o fichas sanitarias de educandos de Tropa o Escultas.

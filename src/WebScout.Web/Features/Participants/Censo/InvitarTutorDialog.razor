@@ -1,0 +1,54 @@
+@using WebScout.Web.Features.Participants.ImportarAsde
+@using WebScout.Web.Features.Participants.Domain
+@using WebScout.Web.Features.Participants.Tutores
+
+<MudDialog>
+    <DialogContent>
+        <MudText Class="mb-3">Comprueba la identidad del adulto y su relación con el educando antes de enviar el enlace.</MudText>
+        <MudTextField @bind-Value="_nombre" Label="Nombre del tutor" MaxLength="150" Required="true" Variant="Variant.Outlined" Class="mb-2" />
+        <MudTextField @bind-Value="_correo" Label="Correo del tutor" InputType="InputType.Email" MaxLength="254"
+                      Required="true" Variant="Variant.Outlined" Class="mb-2" />
+        <MudTextField @bind-Value="_telefono" Label="Teléfono" InputType="InputType.Telephone" MaxLength="40"
+                      Variant="Variant.Outlined" Class="mb-2" />
+        <MudSelect T="VinculoTutela" @bind-Value="_vinculo" Label="Vínculo" Variant="Variant.Outlined">
+            <MudSelectItem Value="VinculoTutela.TutorLegal">Tutor legal</MudSelectItem>
+            <MudSelectItem Value="VinculoTutela.Madre">Madre</MudSelectItem>
+            <MudSelectItem Value="VinculoTutela.Padre">Padre</MudSelectItem>
+            <MudSelectItem Value="VinculoTutela.Otro">Otro</MudSelectItem>
+        </MudSelect>
+        <MudCheckBox @bind-Value="_autorizacion" Label="Autorizar actividades" />
+        <MudCheckBox @bind-Value="_comunicaciones" Label="Recibir comunicaciones" />
+        <MudCheckBox @bind-Value="_confirmado" Label="He comprobado la identidad, el vínculo y el correo de este tutor." />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Cancel()">Cancelar</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!Valido)" OnClick="Confirmar">Crear e invitar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+    [Parameter, EditorRequired] public ContactoTutorAsde Contacto { get; set; } = default!;
+
+    private string _nombre = "";
+    private string _correo = "";
+    private string? _telefono;
+    private VinculoTutela _vinculo = VinculoTutela.TutorLegal;
+    private bool _autorizacion;
+    private bool _comunicaciones;
+    private bool _confirmado;
+
+    private bool Valido => _confirmado && !string.IsNullOrWhiteSpace(_nombre) && !string.IsNullOrWhiteSpace(_correo);
+
+    protected override void OnInitialized()
+    {
+        _nombre = Contacto.Nombre ?? "";
+        _correo = Contacto.Correo ?? "";
+        _telefono = Contacto.Telefono;
+    }
+
+    private void Confirmar()
+    {
+        if (Valido) Dialog.Close(DialogResult.Ok(new DatosInvitacionTutor(_nombre, _correo, _telefono, _vinculo, _autorizacion, _comunicaciones)));
+    }
+}

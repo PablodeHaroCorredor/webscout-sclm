@@ -7,7 +7,7 @@ namespace WebScout.Web.Features.Participants.Domain;
 /// <summary>
 /// Educando o miembro juvenil del grupo scout.
 /// Es una entidad persistente a lo largo de las rondas solares,
-/// vinculada permanentemente a su tutor legal (UsuarioScout).
+/// con una o varias tutelas vigentes con permisos individuales.
 /// </summary>
 public class Educando : IEntidadOrganizacion
 {
@@ -19,9 +19,9 @@ public class Educando : IEntidadOrganizacion
     public Guid OrganizacionId { get; set; }
 
     /// <summary>
-    /// Identificador del tutor legal responsable (UsuarioScout con rol Familia).
+    /// Contacto principal del censo. La autorización se obtiene de las tutelas.
     /// </summary>
-    public Guid TutorLegalId { get; set; }
+    public Guid? TutorLegalId { get; set; }
 
     public required string Nombre { get; set; }
 
@@ -42,10 +42,18 @@ public class Educando : IEntidadOrganizacion
 
     public DateTime FechaCreacionUtc { get; set; } = DateTime.UtcNow;
 
+    public DateOnly? FechaBaja { get; set; }
+
+    public string? MotivoBaja { get; set; }
+
     public DateTime? FechaActualizacionUtc { get; set; }
 
     // Propiedades de navegación
     public UsuarioScout? TutorLegal { get; set; }
+
+    public ICollection<TutelaEducando> Tutelas { get; set; } = new List<TutelaEducando>();
+
+    public ICollection<InscripcionRonda> Rondas { get; set; } = new List<InscripcionRonda>();
 
     public FichaMedica? FichaMedica { get; set; }
 
@@ -77,7 +85,7 @@ public class Educando : IEntidadOrganizacion
     [NotMapped]
     public Guid LegalGuardianId
     {
-        get => TutorLegalId;
+        get => TutorLegalId.GetValueOrDefault();
         set => TutorLegalId = value;
     }
 

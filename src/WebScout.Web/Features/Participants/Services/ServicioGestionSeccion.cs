@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using WebScout.Web.Features.Audit.Services;
 using WebScout.Web.Features.Identity.Services;
 using WebScout.Web.Features.Participants.Domain;
 using WebScout.Web.Infrastructure.Persistence;
@@ -25,15 +24,15 @@ public interface IServicioGestionSeccion
 
     Task ActualizarDatosAsync(Guid educandoId, DatosEducandoEditables datos);
 
-    Task DarDeBajaAsync(Guid educandoId, string motivo);
+    Task DarDeBajaAsync(Guid educandoId, string motivo, DateOnly? fechaEfectiva = null);
 
-    Task ReactivarAsync(Guid educandoId);
+    Task ReactivarAsync(Guid educandoId, DateOnly? fechaEfectiva = null);
 }
 
 public sealed class ServicioGestionSeccion(
     WebScoutDbContext db,
     IServicioAlcanceSeccion servicioAlcance,
-    IServicioAuditoria auditoria) : IServicioGestionSeccion
+    IUsuarioActual usuarioActual) : IServicioGestionSeccion
 {
     // Misma respuesta para «no existe» y «no es de su sección»: no se confirma la existencia de educandos ajenos
     private const string NoDisponible = "El educando no existe o no pertenece a su sección.";
@@ -72,15 +71,12 @@ public sealed class ServicioGestionSeccion(
         educando.FechaNacimiento = datos.FechaNacimiento;
         educando.Dni = string.IsNullOrWhiteSpace(datos.Dni) ? null : datos.Dni.Trim().ToUpperInvariant();
         educando.Sexo = string.IsNullOrWhiteSpace(datos.Sexo) ? null : datos.Sexo.Trim();
-        educando.FechaActualizacionUtc = DateTime.UtcNow;
-
-        await db.SaveChangesAsync();
-        // Sin datos personales en el detalle: el registro identifica el recurso por su Id
-        await auditoria.RegistrarAsync("EducandoDatosActualizados", nameof(Educando), educando.Id.ToString(),
-            $"Rama: {educando.RamaActual}");
+        var modificados = db.Entry(educando).Properties.Where(p => p.IsModified).Select(p => p.Metadata.Name).ToArray();
+        if (modificados.Length == 0) return;
+        await GuardarEventoAsync(educando, "EducandoDatosActualizados", detalles: string.Join(", ", modificados));
     }
 
-    public async Task DarDeBajaAsync(Guid educandoId, string motivo)
+    public async Task DarDeBajaAsync(Guid educandoId, string motivo, DateOnly? fechaEfectiva = null)
     {
         if (string.IsNullOrWhiteSpace(motivo))
         {
@@ -93,15 +89,16 @@ public sealed class ServicioGestionSeccion(
             return;
         }
 
+        var fecha = fechaEfectiva ?? PertenenciaDelCenso.HoyEnEspana();
+        await db.CerrarPeriodoAsync(educando.OrganizacionId, educando.Id, false, fecha, motivo, educando.FechaNacimiento);
         educando.Activo = false;
-        educando.FechaActualizacionUtc = DateTime.UtcNow;
+        educando.FechaBaja = fecha;
+        educando.MotivoBaja = motivo.Trim();
 
-        await db.SaveChangesAsync();
-        await auditoria.RegistrarAsync("EducandoBaja", nameof(Educando), educando.Id.ToString(),
-            $"Rama: {educando.RamaActual}. Motivo: {Recortar(motivo.Trim(), 500)}");
+        await GuardarEventoAsync(educando, "EducandoBaja", fecha);
     }
 
-    public async Task ReactivarAsync(Guid educandoId)
+    public async Task ReactivarAsync(Guid educandoId, DateOnly? fechaEfectiva = null)
     {
         var educando = await CargarGestionableAsync(educandoId);
         if (educando.Activo)
@@ -109,12 +106,25 @@ public sealed class ServicioGestionSeccion(
             return;
         }
 
+        var fecha = fechaEfectiva ?? PertenenciaDelCenso.HoyEnEspana();
+        await db.AbrirPeriodoAsync(educando.OrganizacionId, educando.Id, false, fecha, educando.FechaNacimiento);
         educando.Activo = true;
-        educando.FechaActualizacionUtc = DateTime.UtcNow;
+        educando.FechaBaja = null;
+        educando.MotivoBaja = null;
+        await GuardarEventoAsync(educando, "EducandoReactivado", fecha);
+    }
 
-        await db.SaveChangesAsync();
-        await auditoria.RegistrarAsync("EducandoReactivado", nameof(Educando), educando.Id.ToString(),
-            $"Rama: {educando.RamaActual}");
+    private async Task GuardarEventoAsync(Educando educando, string accion, DateOnly? efectiva = null, string? detalles = null)
+    {
+        educando.FechaActualizacionUtc = DateTime.UtcNow;
+        db.AgregarEventoCenso(educando.OrganizacionId, await usuarioActual.ObtenerIdAsync(), educando.Id,
+            nameof(Educando), accion, efectiva, detalles: detalles);
+        try { await db.SaveChangesAsync(); }
+        catch (DbUpdateException ex)
+        {
+            db.ChangeTracker.Clear();
+            throw new InvalidOperationException("El censo cambió durante la operación. Vuelva a abrir la ficha.", ex);
+        }
     }
 
     /// <summary>Carga el educando solo si el usuario actual puede gestionar su sección.</summary>
@@ -123,7 +133,7 @@ public sealed class ServicioGestionSeccion(
         var educando = await db.Educandos.FirstOrDefaultAsync(e => e.Id == educandoId);
         var alcance = await servicioAlcance.ObtenerAlcanceAsync();
 
-        if (educando == null || !alcance.PuedeGestionar(educando.RamaActual))
+        if (educando == null || (!alcance.GestionaCensoAdministrativo && !alcance.PuedeGestionar(educando.RamaActual)))
         {
             throw new InvalidOperationException(NoDisponible);
         }
@@ -131,7 +141,7 @@ public sealed class ServicioGestionSeccion(
         return educando;
     }
 
-    private static void Validar(DatosEducandoEditables datos)
+    internal static void Validar(DatosEducandoEditables datos)
     {
         if (string.IsNullOrWhiteSpace(datos.Nombre) || datos.Nombre.Trim().Length > 100)
         {
@@ -154,5 +164,4 @@ public sealed class ServicioGestionSeccion(
         }
     }
 
-    private static string Recortar(string texto, int maximo) => texto.Length <= maximo ? texto : texto[..maximo];
 }

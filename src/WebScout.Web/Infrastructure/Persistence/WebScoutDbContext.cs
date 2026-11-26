@@ -12,6 +12,8 @@ using WebScout.Web.Features.Identity.Domain;
 using WebScout.Web.Features.Inscriptions.Domain;
 using WebScout.Web.Features.Orders.Domain;
 using WebScout.Web.Features.Participants.Domain;
+using WebScout.Web.Features.Participants.ImportarAsde;
+using WebScout.Web.Features.Participants.Tutores;
 using WebScout.Web.Infrastructure.Outbox.Domain;
 using WebScout.Web.Infrastructure.Security;
 using WebScout.Web.Infrastructure.Tenancy;
@@ -58,6 +60,14 @@ public class WebScoutDbContext : IdentityDbContext<UsuarioScout, RolScout, Guid>
     public DbSet<PedidoMaterial> PedidosMaterial => Set<PedidoMaterial>();
     public DbSet<LineaPedidoMaterial> LineasPedidoMaterial => Set<LineaPedidoMaterial>();
     public DbSet<AsignacionSeccion> AsignacionesSeccion => Set<AsignacionSeccion>();
+    public DbSet<TutelaEducando> TutelasEducandos => Set<TutelaEducando>();
+    public DbSet<InscripcionRonda> InscripcionesRonda => Set<InscripcionRonda>();
+    public DbSet<NumeroSocioAsde> NumerosSocioAsde => Set<NumeroSocioAsde>();
+    public DbSet<RegistroAsde> RegistrosAsde => Set<RegistroAsde>();
+    public DbSet<ContactoTutorAsde> ContactosTutorAsde => Set<ContactoTutorAsde>();
+    public DbSet<PeriodoPertenencia> PeriodosPertenencia => Set<PeriodoPertenencia>();
+    public DbSet<InvitacionTutor> InvitacionesTutor => Set<InvitacionTutor>();
+    public DbSet<TutelaInvitada> TutelasInvitadas => Set<TutelaInvitada>();
 
     // Aliases retrocompatibles para consultas existentes
     public DbSet<GrupoScout> Tenants => GruposScout;
@@ -158,6 +168,7 @@ public class WebScoutDbContext : IdentityDbContext<UsuarioScout, RolScout, Guid>
             b.Property(p => p.Apellidos).HasMaxLength(150).IsRequired();
             b.Property(p => p.Dni).HasMaxLength(20);
             b.Property(p => p.Sexo).HasMaxLength(20);
+            b.Property(p => p.MotivoBaja).HasMaxLength(500);
 
             b.HasIndex(p => new { p.OrganizacionId, p.TutorLegalId });
             b.HasIndex(p => new { p.OrganizacionId, p.RamaActual });
@@ -172,6 +183,111 @@ public class WebScoutDbContext : IdentityDbContext<UsuarioScout, RolScout, Guid>
                 .WithOne(h => h.Educando)
                 .HasForeignKey<FichaMedica>(h => h.EducandoId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<TutelaEducando>(b =>
+        {
+            b.HasKey(t => new { t.EducandoId, t.TutorId });
+            b.HasIndex(t => new { t.OrganizacionId, t.TutorId });
+            b.HasOne<Educando>().WithMany(e => e.Tutelas)
+                .HasForeignKey(t => new { t.OrganizacionId, t.EducandoId })
+                .HasPrincipalKey(e => new { e.OrganizacionId, e.Id });
+            b.HasOne<UsuarioScout>().WithMany()
+                .HasForeignKey(t => new { t.OrganizacionId, t.TutorId })
+                .HasPrincipalKey(u => new { u.OrganizacionId, u.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<InscripcionRonda>(b =>
+        {
+            b.HasKey(i => new { i.EducandoId, i.Ronda });
+            b.Property(i => i.Ronda).HasMaxLength(50);
+            b.HasIndex(i => new { i.OrganizacionId, i.Ronda });
+            b.HasOne<Educando>().WithMany(e => e.Rondas)
+                .HasForeignKey(i => new { i.OrganizacionId, i.EducandoId })
+                .HasPrincipalKey(e => new { e.OrganizacionId, e.Id });
+        });
+
+        modelBuilder.Entity<NumeroSocioAsde>(b =>
+        {
+            b.ToTable(t => t.HasCheckConstraint("CK_NumeroSocioAsde_Titular",
+                "(\"EducandoId\" IS NULL) <> (\"AdultoId\" IS NULL)"));
+            b.Property(n => n.Numero).HasMaxLength(50);
+            b.HasIndex(n => new { n.OrganizacionId, n.Numero }).IsUnique();
+            b.HasIndex(n => new { n.OrganizacionId, n.EducandoId }).IsUnique();
+            b.HasIndex(n => new { n.OrganizacionId, n.AdultoId }).IsUnique();
+            b.HasOne<Educando>().WithMany().HasForeignKey(n => new { n.OrganizacionId, n.EducandoId })
+                .HasPrincipalKey(e => new { e.OrganizacionId, e.Id }).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne<UsuarioScout>().WithMany().HasForeignKey(n => new { n.OrganizacionId, n.AdultoId })
+                .HasPrincipalKey(u => new { u.OrganizacionId, u.Id }).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<RegistroAsde>(b =>
+        {
+            b.ToTable(t => t.HasCheckConstraint("CK_RegistroAsde_Titular", "(\"EducandoId\" IS NULL) <> (\"AdultoId\" IS NULL)"));
+            b.HasKey(r => new { r.OrganizacionId, r.PersonaId });
+            b.HasIndex(r => new { r.OrganizacionId, r.MembresiaId }).IsUnique();
+            b.HasIndex(r => new { r.OrganizacionId, r.EducandoId }).IsUnique();
+            b.HasIndex(r => new { r.OrganizacionId, r.AdultoId }).IsUnique();
+            b.HasOne<Educando>().WithMany().HasForeignKey(r => new { r.OrganizacionId, r.EducandoId })
+                .HasPrincipalKey(e => new { e.OrganizacionId, e.Id }).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne<UsuarioScout>().WithMany().HasForeignKey(r => new { r.OrganizacionId, r.AdultoId })
+                .HasPrincipalKey(u => new { u.OrganizacionId, u.Id }).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<InvitacionTutor>(b =>
+        {
+            b.Property(i => i.Correo).HasMaxLength(254);
+            b.Property(i => i.CorreoNormalizado).HasMaxLength(254);
+            b.Property(i => i.Nombre).HasMaxLength(150);
+            b.Property(i => i.Telefono).HasMaxLength(40);
+            b.Property(i => i.Huella).HasMaxLength(64).IsConcurrencyToken();
+            b.Property(i => i.AceptadaUtc).IsConcurrencyToken();
+            b.HasIndex(i => new { i.OrganizacionId, i.Huella }).IsUnique();
+            b.HasIndex(i => new { i.OrganizacionId, i.CorreoNormalizado }).IsUnique().HasFilter("\"AceptadaUtc\" IS NULL");
+            b.HasOne<UsuarioScout>().WithMany().HasForeignKey(i => new { i.OrganizacionId, i.TutorId })
+                .HasPrincipalKey(u => new { u.OrganizacionId, u.Id }).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<TutelaInvitada>(b =>
+        {
+            b.HasKey(t => new { t.InvitacionId, t.EducandoId });
+            b.HasIndex(t => new { t.OrganizacionId, t.EducandoId });
+            b.HasOne<InvitacionTutor>().WithMany().HasForeignKey(t => new { t.OrganizacionId, t.InvitacionId })
+                .HasPrincipalKey(i => new { i.OrganizacionId, i.Id }).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne<ContactoTutorAsde>().WithMany().HasForeignKey(t => new { t.OrganizacionId, t.EducandoId, t.PosicionContacto })
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<PeriodoPertenencia>(b =>
+        {
+            b.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_PeriodoPertenencia_Titular", "(\"EducandoId\" IS NULL) <> (\"AdultoId\" IS NULL)");
+                t.HasCheckConstraint("CK_PeriodoPertenencia_Fechas", "(NOT \"Vigente\" OR \"FechaBaja\" IS NULL) AND (\"FechaBaja\" IS NULL OR \"FechaAlta\" IS NULL OR \"FechaBaja\" >= \"FechaAlta\")");
+            });
+            b.Property(p => p.OrigenAlta).HasMaxLength(20);
+            b.Property(p => p.MotivoBaja).HasMaxLength(500);
+            b.Property(p => p.Vigente).IsConcurrencyToken();
+            b.HasIndex(p => new { p.OrganizacionId, p.EducandoId }).IsUnique().HasFilter("\"Vigente\" AND \"EducandoId\" IS NOT NULL");
+            b.HasIndex(p => new { p.OrganizacionId, p.AdultoId }).IsUnique().HasFilter("\"Vigente\" AND \"AdultoId\" IS NOT NULL");
+            b.HasOne<Educando>().WithMany().HasForeignKey(p => new { p.OrganizacionId, p.EducandoId })
+                .HasPrincipalKey(e => new { e.OrganizacionId, e.Id }).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<UsuarioScout>().WithMany().HasForeignKey(p => new { p.OrganizacionId, p.AdultoId })
+                .HasPrincipalKey(u => new { u.OrganizacionId, u.Id }).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ContactoTutorAsde>(b =>
+        {
+            b.ToTable(t => t.HasCheckConstraint("CK_ContactoTutorAsde_Posicion", "\"Posicion\" IN (1, 2)"));
+            b.HasKey(c => new { c.OrganizacionId, c.EducandoId, c.Posicion });
+            b.Property(c => c.Nombre).HasMaxLength(250);
+            b.Property(c => c.Correo).HasMaxLength(254);
+            b.Property(c => c.Telefono).HasMaxLength(40);
+            b.HasOne<Educando>().WithMany().HasForeignKey(c => new { c.OrganizacionId, c.EducandoId })
+                .HasPrincipalKey(e => new { e.OrganizacionId, e.Id }).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne<UsuarioScout>().WithMany().HasForeignKey(c => new { c.OrganizacionId, c.TutorVinculadoId })
+                .HasPrincipalKey(u => new { u.OrganizacionId, u.Id }).OnDelete(DeleteBehavior.Restrict);
         });
 
         // 6. Configuración de Ficha Médica Anual (Cifrado RGPD Art. 9/32)
@@ -259,6 +375,7 @@ public class WebScoutDbContext : IdentityDbContext<UsuarioScout, RolScout, Guid>
             b.Property(a => a.EmailUsuario).HasMaxLength(256);
             b.Property(a => a.DireccionIp).HasMaxLength(50);
             b.Property(a => a.Detalles).HasMaxLength(2000);
+            b.Property(a => a.Origen).HasMaxLength(20);
 
             b.HasIndex(a => new { a.OrganizacionId, a.FechaCreacionUtc });
             b.HasIndex(a => new { a.OrganizacionId, a.Accion });
@@ -425,13 +542,24 @@ public class WebScoutDbContext : IdentityDbContext<UsuarioScout, RolScout, Guid>
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         EstamparOrganizacionId();
+        CrearTutelasIniciales();
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
 
     public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         EstamparOrganizacionId();
+        CrearTutelasIniciales();
         return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    private void CrearTutelasIniciales()
+    {
+        var nuevos = ChangeTracker.Entries<Educando>()
+            .Where(e => e.State == EntityState.Added && e.Entity.TutorLegalId.HasValue && e.Entity.Tutelas.Count == 0)
+            .Select(e => e.Entity)
+            .ToList();
+        TutelasEducandos.AddRange(nuevos.Select(TutelaEducando.Inicial));
     }
 
     private void EstamparOrganizacionId()

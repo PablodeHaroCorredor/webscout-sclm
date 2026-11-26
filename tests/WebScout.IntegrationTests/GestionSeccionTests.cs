@@ -202,7 +202,7 @@ public class GestionSeccionTests : IDisposable
         var tenant = Tenant();
         var db = new WebScoutDbContext(_options, tenant);
         var auditoria = new ServicioAuditoria(db, tenant, new HttpContextAccessor(), NullLogger<ServicioAuditoria>.Instance);
-        return (new ServicioGestionSeccion(db, alcance, auditoria), db);
+        return (new ServicioGestionSeccion(db, alcance, new UsuarioActualFijo(null)), db);
     }
 
     private ServicioAdmisiones CrearAdmisiones(IServicioAlcanceSeccion alcance, out WebScoutDbContext db)

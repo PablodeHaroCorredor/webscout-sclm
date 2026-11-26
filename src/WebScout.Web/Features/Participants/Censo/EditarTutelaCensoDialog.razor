@@ -1,0 +1,120 @@
+@using WebScout.Web.Features.Participants.Domain
+@using WebScout.Web.Features.Participants.ImportarAsde
+@inject ServicioCensoSecretaria Censo
+
+<MudDialog ContentClass="scout-dialog-scrollable">
+    <DialogContent>
+        <MudStack Spacing="3">
+            @if (Contacto is { } contacto)
+            {
+                <MudText Typo="Typo.body2">
+                    Contacto declarado en ASDE · @(contacto.Nombre ?? contacto.Correo ?? contacto.Telefono ?? $"Tutor {contacto.Posicion}")
+                </MudText>
+            }
+            @if (Cuenta is { } cuenta)
+            {
+                <MudText Typo="Typo.subtitle1">@cuenta.Nombre</MudText>
+            }
+            else
+            {
+                <MudSelect T="Guid?" Value="_tutor" ValueChanged="SeleccionarTutor" Label="Cuenta del tutor"
+                           Variant="Variant.Outlined" Disabled="@_guardando">
+                    @foreach (var adulto in Adultos.Where(a => a.CuentaActiva))
+                    {
+                        <MudSelectItem T="Guid?" Value="@adulto.Id">
+                            @adulto.Nombre · @adulto.Email @(Tutelas.Any(t => t.TutorId == adulto.Id) ? "(vinculado)" : "")
+                        </MudSelectItem>
+                    }
+                </MudSelect>
+            }
+            @if (_tutor.HasValue)
+            {
+                <MudSelect T="VinculoTutela" @bind-Value="_vinculo" Label="Vínculo" Variant="Variant.Outlined" Disabled="@_guardando">
+                    <MudSelectItem Value="VinculoTutela.TutorLegal">Tutor legal</MudSelectItem>
+                    <MudSelectItem Value="VinculoTutela.Madre">Madre</MudSelectItem>
+                    <MudSelectItem Value="VinculoTutela.Padre">Padre</MudSelectItem>
+                    <MudSelectItem Value="VinculoTutela.Otro">Otro</MudSelectItem>
+                </MudSelect>
+                <div>
+                    <MudCheckBox T="bool" Value="_portal" ValueChanged="CambiarPortal" Label="Acceso al portal" Disabled="@_guardando" />
+                    <MudCheckBox @bind-Value="_autoriza" Disabled="@(_guardando || !_portal)" Label="Autorizar actividades" />
+                    <MudCheckBox @bind-Value="_comunicaciones" Label="Recibir comunicaciones" Disabled="@_guardando" />
+                    @if (Contacto is not null)
+                    {
+                        <MudCheckBox @bind-Value="_identidadConfirmada" Disabled="@_guardando"
+                                     Label="He verificado que la cuenta corresponde al contacto de ASDE." />
+                    }
+                </div>
+            }
+            @if (_error is not null)
+            {
+                <MudAlert Severity="Severity.Error">@_error</MudAlert>
+            }
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Cancel()" Disabled="@_guardando">Cancelar</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!PuedeGuardar)" OnClick="Guardar">
+            @(Cuenta is null ? "Vincular cuenta" : "Guardar permisos")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+    [Parameter, EditorRequired] public Guid EducandoId { get; set; }
+    [Parameter, EditorRequired] public IReadOnlyList<AdultoCenso> Adultos { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyList<TutelaEducando> Tutelas { get; set; } = [];
+    [Parameter] public AdultoCenso? Cuenta { get; set; }
+    [Parameter] public ContactoTutorAsde? Contacto { get; set; }
+
+    private Guid? _tutor;
+    private VinculoTutela _vinculo;
+    private bool _portal;
+    private bool _autoriza;
+    private bool _comunicaciones;
+    private bool _identidadConfirmada;
+    private bool _guardando;
+    private string? _error;
+    private bool PuedeGuardar => !_guardando && _tutor.HasValue && (Contacto is null || _identidadConfirmada);
+
+    protected override void OnInitialized() => SeleccionarTutor(Cuenta?.Id);
+
+    private void SeleccionarTutor(Guid? tutor)
+    {
+        _tutor = tutor;
+        _identidadConfirmada = false;
+        _error = null;
+        var actual = Tutelas.FirstOrDefault(t => t.TutorId == tutor);
+        _vinculo = actual?.Vinculo ?? VinculoTutela.TutorLegal;
+        _portal = actual?.AccesoPortal ?? false;
+        _autoriza = actual?.AutorizaActividades ?? false;
+        _comunicaciones = actual?.RecibeComunicaciones ?? false;
+    }
+
+    private void CambiarPortal(bool acceso)
+    {
+        _portal = acceso;
+        if (!acceso) _autoriza = false;
+    }
+
+    private async Task Guardar()
+    {
+        if (!PuedeGuardar || _tutor is not Guid tutor) return;
+        _guardando = true;
+        _error = null;
+        try
+        {
+            await Censo.GuardarTutelaAsync(EducandoId, tutor, _vinculo, _portal, _autoriza, _comunicaciones, Contacto?.Posicion);
+            Dialog.Close(DialogResult.Ok(true));
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or KeyNotFoundException)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _guardando = false;
+        }
+    }
+}

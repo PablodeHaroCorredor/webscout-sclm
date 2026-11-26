@@ -400,8 +400,10 @@ else
         var esGlobal = user.IsInRole(RolesScout.Coordinacion) || user.IsInRole(RolesScout.Administracion);
         var esKraal = esGlobal || user.IsInRole(RolesScout.Scouter);
         var esFamilia = user.IsInRole(RolesScout.Familia);
+        var esSecretaria = user.IsInRole(RolesScout.Secretaria);
 
-        if (esKraal && esFamilia && ContextService.CurrentMode == ScoutContextMode.Familia) return "/familias";
+        if ((esKraal || esSecretaria) && esFamilia && ContextService.CurrentMode == ScoutContextMode.Familia) return "/familias";
+        if (esSecretaria) return "/secretaria/censo";
         if (esGlobal) return "/kraal/actividades";
         if (esKraal) return "/kraal/inscripciones";
         if (esFamilia) return "/familias";

@@ -9,9 +9,10 @@ public static class RolesScout
     public const string Scouter = "Scouter";
     public const string Coordinacion = "Coordinacion";
     public const string Administracion = "Administracion";
+    public const string Secretaria = "Secretaria";
     public const string SuperAdmin = "SuperAdmin";
 
-    public static readonly string[] Todos = [Familia, Scouter, Coordinacion, Administracion, SuperAdmin];
+    public static readonly string[] Todos = [Familia, Scouter, Coordinacion, Administracion, Secretaria, SuperAdmin];
 
     // Listas de roles por área. Se usan a la vez en [Authorize] de las páginas y en los AuthorizeView del menú,
     // para que nunca se muestre un enlace que la página va a denegar.
@@ -21,6 +22,9 @@ public static class RolesScout
 
     /// <summary>Ajustes propios de un grupo scout (no aplican a la federación).</summary>
     public const string AreaAjustesGrupo = Coordinacion + "," + Administracion;
+
+    public const string AreaSecretaria = Secretaria + "," + AreaAjustesGrupo;
+    public const string AreaAdmisiones = AreaKraal + "," + Secretaria;
 
     /// <summary>Supervisión: correos, auditoría y diagnóstico. Incluye a la federación.</summary>
     public const string AreaSupervision = Coordinacion + "," + Administracion + "," + SuperAdmin;

@@ -221,7 +221,7 @@ public class ServicioAdmisiones : IServicioAdmisiones
         // Solicitudes de admisión: datos de menores. Las ve quien puede incorporarlos a la sección sugerida
         // (alcance global, o el Coordinador de esa sección); un Scouter sin coordinación no las ve.
         var alcance = await _alcance.ObtenerAlcanceAsync();
-        if (!alcance.EsGlobal && alcance.Funcion != FuncionSeccion.Coordinador)
+        if (!alcance.GestionaAdmisiones)
         {
             return [];
         }
@@ -233,7 +233,7 @@ public class ServicioAdmisiones : IServicioAdmisiones
             query = query.Where(s => s.Estado == filtroEstado.Value);
         }
 
-        var ramaConsulta = alcance.RamaDeConsulta(filtroRama);
+        var ramaConsulta = alcance.EsSecretaria ? AlcanceSeccion.Global.RamaDeConsulta(filtroRama) : alcance.RamaDeConsulta(filtroRama);
         if (ramaConsulta.HasValue)
         {
             query = query.Where(s => s.RamaSugerida == ramaConsulta.Value);
@@ -249,6 +249,12 @@ public class ServicioAdmisiones : IServicioAdmisiones
         CancellationToken cancellationToken = default)
     {
         ValidarTenantActivo();
+
+        var alcance = await _alcance.ObtenerAlcanceAsync();
+        if (!alcance.TieneAccesoKraal && !alcance.EsSecretaria)
+        {
+            return [];
+        }
 
         var query = _dbContext.MensajesContacto.AsNoTracking();
 
@@ -275,7 +281,7 @@ public class ServicioAdmisiones : IServicioAdmisiones
             .FirstOrDefaultAsync(s => s.Id == solicitudId, cancellationToken);
 
         var alcance = await _alcance.ObtenerAlcanceAsync();
-        if (solicitud == null || !alcance.PuedeGestionar(solicitud.RamaSugerida))
+        if (solicitud == null || !alcance.PuedeGestionarAdmision(solicitud.RamaSugerida))
         {
             throw new InvalidOperationException("La solicitud de admisión no existe o no pertenece a este grupo scout.");
         }
@@ -302,7 +308,8 @@ public class ServicioAdmisiones : IServicioAdmisiones
         var mensaje = await _dbContext.MensajesContacto
             .FirstOrDefaultAsync(m => m.Id == mensajeId, cancellationToken);
 
-        if (mensaje == null)
+        var alcance = await _alcance.ObtenerAlcanceAsync();
+        if (mensaje == null || (!alcance.TieneAccesoKraal && !alcance.EsSecretaria))
         {
             throw new InvalidOperationException("El mensaje no existe o no pertenece a este grupo scout.");
         }
@@ -326,7 +333,7 @@ public class ServicioAdmisiones : IServicioAdmisiones
         // Un Coordinador de sección solo incorpora solicitudes de su sección y a su sección;
         // el alcance global puede asignar cualquier rama.
         var alcance = await _alcance.ObtenerAlcanceAsync();
-        if (solicitud == null || !alcance.PuedeGestionar(solicitud.RamaSugerida) || !alcance.PuedeGestionar(ramaAsignada))
+        if (solicitud == null || !alcance.PuedeGestionarAdmision(solicitud.RamaSugerida) || !alcance.PuedeGestionarAdmision(ramaAsignada))
         {
             throw new KeyNotFoundException($"No se encontró la solicitud de admisión con ID {solicitudId}.");
         }
@@ -407,7 +414,11 @@ public class ServicioAdmisiones : IServicioAdmisiones
             FechaCreacionUtc = DateTime.UtcNow
         };
 
+        await _dbContext.RegistrarRondaInicialAsync(educando, cancellationToken);
         await _dbContext.Educandos.AddAsync(educando, cancellationToken);
+        var fechaAlta = PertenenciaDelCenso.HoyEnEspana();
+        _dbContext.NuevoPeriodo(educando.OrganizacionId, educando.Id, false, fechaAlta, OrigenPertenencia.WebScout);
+        _dbContext.AgregarEventoCenso(educando.OrganizacionId, scouterId, educando.Id, nameof(Educando), "SocioAltaRegistrada", fechaAlta);
 
         var ficha = new FichaMedica
         {

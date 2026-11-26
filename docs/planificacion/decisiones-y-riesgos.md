@@ -11,7 +11,7 @@ Las decisiones se resolverán al llegar a la entrega que depende de ellas. Una r
 | DC01 | Alcance asociativo y multitenancy | Plataforma multitenant para grupos de SCLM con tematización y aislamiento lógico; Lestonnac 330 como piloto de implantación | Promotor y SCLM | Antes de cerrar E0 |
 | DC02 | Web pública en el piloto | **Cerrada por DC11:** la web pública se construye en la nueva plataforma (E4) | Producto y Coordinación | Resuelta |
 | DC03 | Hosting, base, archivos y correo | .NET 10 soportado, PostgreSQL, objetos privados y proveedor observable | Técnica y operación | Selección en E0; configuración antes de E1 |
-| DC04 | Censo de personas y familias | Participantes declarados por actividad; censo fuera del piloto | Coordinación | Antes de cambiar el modelo de respuestas |
+| DC04 | Censo de personas y familias | **Aprobada el 25/11/2026:** el piloto incluye censo persistente, tutelas con permisos individuales, número de socio ASDE y rama por ronda. Secretaría gestiona el censo administrativo y las admisiones del grupo. El acceso sanitario requiere una capacidad propia de Familia o Kraal. La definición de quién figura en el libro de socios se concreta en #59. | Coordinación | Resuelta (#56 y #57) |
 | DC05 | Formularios históricos abiertos | **Cerrada por DC11:** no aplica; no se importan formularios anteriores | Secretaría | Resuelta |
 | DC06 | Privacidad y conservación | Ratificar finalidades, proveedores, textos y periodos | Responsable del tratamiento y asesoría | Antes de usar datos reales |
 | DC07 | Mejoras de control | Motivo de corrección, MFA y validación editorial unificada | Administración y Coordinación | Antes de aceptar sus casos de uso |

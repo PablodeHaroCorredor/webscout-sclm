@@ -518,8 +518,15 @@ namespace WebScout.Web.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("FechaCreacionUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateOnly?>("FechaEfectiva")
+                        .HasColumnType("date");
+
                     b.Property<Guid>("OrganizacionId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("Origen")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<string>("RecursoId")
                         .HasMaxLength(100)
@@ -1011,11 +1018,18 @@ namespace WebScout.Web.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("FechaActualizacionUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateOnly?>("FechaBaja")
+                        .HasColumnType("date");
+
                     b.Property<DateTime>("FechaCreacionUtc")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<DateOnly>("FechaNacimiento")
                         .HasColumnType("date");
+
+                    b.Property<string>("MotivoBaja")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
 
                     b.Property<string>("Nombre")
                         .IsRequired()
@@ -1032,7 +1046,7 @@ namespace WebScout.Web.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
-                    b.Property<Guid>("TutorLegalId")
+                    b.Property<Guid?>("TutorLegalId")
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
@@ -1131,6 +1145,316 @@ namespace WebScout.Web.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("FichasMedicas", (string)null);
+                });
+
+            modelBuilder.Entity("WebScout.Web.Features.Participants.Domain.InscripcionRonda", b =>
+                {
+                    b.Property<Guid>("EducandoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Ronda")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<Guid>("OrganizacionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Rama")
+                        .HasColumnType("integer");
+
+                    b.HasKey("EducandoId", "Ronda");
+
+                    b.HasIndex("OrganizacionId", "EducandoId");
+
+                    b.HasIndex("OrganizacionId", "Ronda");
+
+                    b.ToTable("InscripcionesRonda");
+                });
+
+            modelBuilder.Entity("WebScout.Web.Features.Participants.Domain.NumeroSocioAsde", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AdultoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("EducandoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Numero")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<Guid>("OrganizacionId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizacionId", "AdultoId")
+                        .IsUnique();
+
+                    b.HasIndex("OrganizacionId", "EducandoId")
+                        .IsUnique();
+
+                    b.HasIndex("OrganizacionId", "Numero")
+                        .IsUnique();
+
+                    b.ToTable("NumerosSocioAsde", t =>
+                        {
+                            t.HasCheckConstraint("CK_NumeroSocioAsde_Titular", "(\"EducandoId\" IS NULL) <> (\"AdultoId\" IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("WebScout.Web.Features.Participants.Domain.PeriodoPertenencia", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AdultoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("EducandoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly?>("FechaAlta")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("FechaBaja")
+                        .HasColumnType("date");
+
+                    b.Property<string>("MotivoBaja")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("OrganizacionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("OrigenAlta")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<bool>("Vigente")
+                        .IsConcurrencyToken()
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizacionId", "AdultoId")
+                        .IsUnique()
+                        .HasFilter("\"Vigente\" AND \"AdultoId\" IS NOT NULL");
+
+                    b.HasIndex("OrganizacionId", "EducandoId")
+                        .IsUnique()
+                        .HasFilter("\"Vigente\" AND \"EducandoId\" IS NOT NULL");
+
+                    b.ToTable("PeriodosPertenencia", t =>
+                        {
+                            t.HasCheckConstraint("CK_PeriodoPertenencia_Fechas", "(NOT \"Vigente\" OR \"FechaBaja\" IS NULL) AND (\"FechaBaja\" IS NULL OR \"FechaAlta\" IS NULL OR \"FechaBaja\" >= \"FechaAlta\")");
+
+                            t.HasCheckConstraint("CK_PeriodoPertenencia_Titular", "(\"EducandoId\" IS NULL) <> (\"AdultoId\" IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("WebScout.Web.Features.Participants.Domain.TutelaEducando", b =>
+                {
+                    b.Property<Guid>("EducandoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TutorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("AccesoPortal")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("AutorizaActividades")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("OrganizacionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("RecibeComunicaciones")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Vinculo")
+                        .HasColumnType("integer");
+
+                    b.HasKey("EducandoId", "TutorId");
+
+                    b.HasIndex("OrganizacionId", "EducandoId");
+
+                    b.HasIndex("OrganizacionId", "TutorId");
+
+                    b.ToTable("TutelasEducandos");
+                });
+
+            modelBuilder.Entity("WebScout.Web.Features.Participants.ImportarAsde.ContactoTutorAsde", b =>
+                {
+                    b.Property<Guid>("OrganizacionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("EducandoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Posicion")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Correo")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
+                    b.Property<string>("Nombre")
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)");
+
+                    b.Property<string>("Telefono")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<Guid?>("TutorVinculadoId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("OrganizacionId", "EducandoId", "Posicion");
+
+                    b.HasIndex("OrganizacionId", "TutorVinculadoId");
+
+                    b.ToTable("ContactosTutorAsde", t =>
+                        {
+                            t.HasCheckConstraint("CK_ContactoTutorAsde_Posicion", "\"Posicion\" IN (1, 2)");
+                        });
+                });
+
+            modelBuilder.Entity("WebScout.Web.Features.Participants.ImportarAsde.RegistroAsde", b =>
+                {
+                    b.Property<Guid>("OrganizacionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("PersonaId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AdultoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("EducandoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("FechaAlta")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("MembresiaId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("OrganizacionId", "PersonaId");
+
+                    b.HasIndex("OrganizacionId", "AdultoId")
+                        .IsUnique();
+
+                    b.HasIndex("OrganizacionId", "EducandoId")
+                        .IsUnique();
+
+                    b.HasIndex("OrganizacionId", "MembresiaId")
+                        .IsUnique();
+
+                    b.ToTable("RegistrosAsde", t =>
+                        {
+                            t.HasCheckConstraint("CK_RegistroAsde_Titular", "(\"EducandoId\" IS NULL) <> (\"AdultoId\" IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("WebScout.Web.Features.Participants.Tutores.InvitacionTutor", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("AceptadaUtc")
+                        .IsConcurrencyToken()
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CaducaUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Correo")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
+                    b.Property<string>("CorreoNormalizado")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
+                    b.Property<string>("Huella")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<Guid>("OrganizacionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Telefono")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<Guid?>("TutorId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizacionId", "CorreoNormalizado")
+                        .IsUnique()
+                        .HasFilter("\"AceptadaUtc\" IS NULL");
+
+                    b.HasIndex("OrganizacionId", "Huella")
+                        .IsUnique();
+
+                    b.HasIndex("OrganizacionId", "TutorId");
+
+                    b.ToTable("InvitacionesTutor");
+                });
+
+            modelBuilder.Entity("WebScout.Web.Features.Participants.Tutores.TutelaInvitada", b =>
+                {
+                    b.Property<Guid>("InvitacionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("EducandoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("AutorizaActividades")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("OrganizacionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("PosicionContacto")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("RecibeComunicaciones")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Vinculo")
+                        .HasColumnType("integer");
+
+                    b.HasKey("InvitacionId", "EducandoId");
+
+                    b.HasIndex("OrganizacionId", "EducandoId");
+
+                    b.HasIndex("OrganizacionId", "InvitacionId");
+
+                    b.HasIndex("OrganizacionId", "EducandoId", "PosicionContacto");
+
+                    b.ToTable("TutelasInvitadas");
                 });
 
             modelBuilder.Entity("WebScout.Web.Infrastructure.Outbox.Domain.MensajeOutbox", b =>
@@ -1389,8 +1713,7 @@ namespace WebScout.Web.Infrastructure.Persistence.Migrations
                     b.HasOne("WebScout.Web.Features.Identity.Domain.UsuarioScout", "TutorLegal")
                         .WithMany("Educandos")
                         .HasForeignKey("TutorLegalId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("TutorLegal");
                 });
@@ -1406,6 +1729,119 @@ namespace WebScout.Web.Infrastructure.Persistence.Migrations
                     b.Navigation("Educando");
                 });
 
+            modelBuilder.Entity("WebScout.Web.Features.Participants.Domain.InscripcionRonda", b =>
+                {
+                    b.HasOne("WebScout.Web.Features.Participants.Domain.Educando", null)
+                        .WithMany("Rondas")
+                        .HasForeignKey("OrganizacionId", "EducandoId")
+                        .HasPrincipalKey("OrganizacionId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("WebScout.Web.Features.Participants.Domain.NumeroSocioAsde", b =>
+                {
+                    b.HasOne("WebScout.Web.Features.Identity.Domain.UsuarioScout", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizacionId", "AdultoId")
+                        .HasPrincipalKey("OrganizacionId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("WebScout.Web.Features.Participants.Domain.Educando", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizacionId", "EducandoId")
+                        .HasPrincipalKey("OrganizacionId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade);
+                });
+
+            modelBuilder.Entity("WebScout.Web.Features.Participants.Domain.PeriodoPertenencia", b =>
+                {
+                    b.HasOne("WebScout.Web.Features.Identity.Domain.UsuarioScout", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizacionId", "AdultoId")
+                        .HasPrincipalKey("OrganizacionId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("WebScout.Web.Features.Participants.Domain.Educando", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizacionId", "EducandoId")
+                        .HasPrincipalKey("OrganizacionId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("WebScout.Web.Features.Participants.Domain.TutelaEducando", b =>
+                {
+                    b.HasOne("WebScout.Web.Features.Participants.Domain.Educando", null)
+                        .WithMany("Tutelas")
+                        .HasForeignKey("OrganizacionId", "EducandoId")
+                        .HasPrincipalKey("OrganizacionId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("WebScout.Web.Features.Identity.Domain.UsuarioScout", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizacionId", "TutorId")
+                        .HasPrincipalKey("OrganizacionId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("WebScout.Web.Features.Participants.ImportarAsde.ContactoTutorAsde", b =>
+                {
+                    b.HasOne("WebScout.Web.Features.Participants.Domain.Educando", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizacionId", "EducandoId")
+                        .HasPrincipalKey("OrganizacionId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("WebScout.Web.Features.Identity.Domain.UsuarioScout", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizacionId", "TutorVinculadoId")
+                        .HasPrincipalKey("OrganizacionId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("WebScout.Web.Features.Participants.ImportarAsde.RegistroAsde", b =>
+                {
+                    b.HasOne("WebScout.Web.Features.Identity.Domain.UsuarioScout", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizacionId", "AdultoId")
+                        .HasPrincipalKey("OrganizacionId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("WebScout.Web.Features.Participants.Domain.Educando", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizacionId", "EducandoId")
+                        .HasPrincipalKey("OrganizacionId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade);
+                });
+
+            modelBuilder.Entity("WebScout.Web.Features.Participants.Tutores.InvitacionTutor", b =>
+                {
+                    b.HasOne("WebScout.Web.Features.Identity.Domain.UsuarioScout", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizacionId", "TutorId")
+                        .HasPrincipalKey("OrganizacionId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("WebScout.Web.Features.Participants.Tutores.TutelaInvitada", b =>
+                {
+                    b.HasOne("WebScout.Web.Features.Participants.Tutores.InvitacionTutor", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizacionId", "InvitacionId")
+                        .HasPrincipalKey("OrganizacionId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("WebScout.Web.Features.Participants.ImportarAsde.ContactoTutorAsde", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizacionId", "EducandoId", "PosicionContacto")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("WebScout.Web.Features.Identity.Domain.UsuarioScout", b =>
                 {
                     b.Navigation("Educandos");
@@ -1419,6 +1855,10 @@ namespace WebScout.Web.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("WebScout.Web.Features.Participants.Domain.Educando", b =>
                 {
                     b.Navigation("FichaMedica");
+
+                    b.Navigation("Rondas");
+
+                    b.Navigation("Tutelas");
                 });
 #pragma warning restore 612, 618
         }

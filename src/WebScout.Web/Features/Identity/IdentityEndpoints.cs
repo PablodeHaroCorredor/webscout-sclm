@@ -130,6 +130,11 @@ public static class IdentityEndpoints
             return returnUrl!;
         }
 
+        if (await userManager.IsInRoleAsync(user, RolesScout.Secretaria))
+        {
+            return "/secretaria/censo";
+        }
+
         if (await userManager.IsInRoleAsync(user, RolesScout.Familia))
         {
             return "/familias";

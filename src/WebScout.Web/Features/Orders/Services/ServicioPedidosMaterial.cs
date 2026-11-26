@@ -142,12 +142,11 @@ public class ServicioPedidosMaterial : IServicioPedidosMaterial
         string? ramaEducativa = null;
         if (dto.EducandoId.HasValue)
         {
-            var educando = await _dbContext.Educandos.FirstOrDefaultAsync(e => e.Id == dto.EducandoId.Value, ct);
-            if (educando != null)
-            {
-                educandoNombre = $"{educando.Nombre} {educando.Apellidos}".Trim();
-                ramaEducativa = educando.RamaActual.ToString();
-            }
+            var educando = await _dbContext.Educandos.FirstOrDefaultAsync(e => e.Id == dto.EducandoId.Value && e.Activo &&
+                e.Tutelas.Any(t => t.TutorId == usuarioId && t.AccesoPortal), ct)
+                ?? throw new InvalidOperationException("El educando no está disponible.");
+            educandoNombre = educando.NombreCompleto;
+            ramaEducativa = educando.RamaActual.ToString();
         }
 
         // Cargar productos para tomar instantánea de precios

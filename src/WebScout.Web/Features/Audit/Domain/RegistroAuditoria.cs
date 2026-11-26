@@ -54,4 +54,8 @@ public class RegistroAuditoria : IEntidadOrganizacion
     /// Timestamp UTC inmutable del evento.
     /// </summary>
     public DateTime FechaCreacionUtc { get; set; } = DateTime.UtcNow;
+
+    public DateOnly? FechaEfectiva { get; set; }
+
+    public string? Origen { get; set; }
 }

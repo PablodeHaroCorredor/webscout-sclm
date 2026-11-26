@@ -7,6 +7,7 @@
 @inject NavigationManager Navigation
 @inject UserContextModeService ContextService
 @inject IServiceScopeFactory ScopeFactory
+@inject Microsoft.AspNetCore.Components.Authorization.AuthenticationStateProvider AuthState
 
 <MudThemeProvider Theme="@CurrentTheme" />
 <MudPopoverProvider />
@@ -212,6 +213,18 @@
                         </Authorized>
                     </AuthorizeView>
 
+                    <AuthorizeView Roles="@RolesScout.AreaSecretaria">
+                        <Authorized>
+                            <MudNavGroup Title="Secretaría" Icon="@Icons.Material.Filled.FolderShared" Expanded="true">
+                                <MudNavLink Href="/secretaria/censo" Icon="@Icons.Material.Filled.Groups">Censo de socios</MudNavLink>
+                                @if (context.User.IsInRole(RolesScout.Secretaria))
+                                {
+                                    <MudNavLink Href="/kraal/admisiones" Icon="@Icons.Material.Filled.Inbox">Buzón y admisiones</MudNavLink>
+                                }
+                            </MudNavGroup>
+                        </Authorized>
+                    </AuthorizeView>
+
                     <AuthorizeView Roles="@RolesScout.AreaSupervision">
                         <Authorized>
                             <MudNavGroup Title="Administración" Icon="@Icons.Material.Filled.AdminPanelSettings" Expanded="true">
@@ -346,7 +359,8 @@
 
         var isKraal = user.IsInRole(RolesScout.Scouter) || 
                       user.IsInRole(RolesScout.Coordinacion) || 
-                      user.IsInRole(RolesScout.Administracion);
+                      user.IsInRole(RolesScout.Administracion) ||
+                      user.IsInRole(RolesScout.Secretaria);
 
         var isFamiliaRole = user.IsInRole(RolesScout.Familia);
 
@@ -360,7 +374,7 @@
         {
             using var scope = ScopeFactory.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<WebScoutDbContext>();
-            var hasEducandos = await db.Educandos.IgnoreQueryFilters().AnyAsync(e => e.TutorLegalId == userId && e.Activo);
+            var hasEducandos = await db.Educandos.AnyAsync(e => e.Activo && e.Tutelas.Any(t => t.TutorId == userId && t.AccesoPortal));
             _isDualUser = hasEducandos;
         }
         else
@@ -381,7 +395,7 @@
                 ContextService.SetMode(ScoutContextMode.Familia);
             }
         }
-        else if (relativeUri.StartsWith("kraal") || relativeUri.StartsWith("administracion"))
+        else if (relativeUri.StartsWith("kraal") || relativeUri.StartsWith("administracion") || relativeUri.StartsWith("secretaria"))
         {
             if (ContextService.CurrentMode != ScoutContextMode.Kraal)
             {
@@ -390,7 +404,7 @@
         }
     }
 
-    private void CambiarModo(ScoutContextMode nuevoModo)
+    private async Task CambiarModo(ScoutContextMode nuevoModo)
     {
         if (ContextService.CurrentMode == nuevoModo) return;
 
@@ -398,13 +412,14 @@
 
         var currentRelative = Navigation.ToBaseRelativePath(Navigation.Uri).ToLowerInvariant();
 
-        if (nuevoModo == ScoutContextMode.Familia && (currentRelative.StartsWith("kraal") || currentRelative.StartsWith("administracion")))
+        if (nuevoModo == ScoutContextMode.Familia && (currentRelative.StartsWith("kraal") || currentRelative.StartsWith("administracion") || currentRelative.StartsWith("secretaria")))
         {
             Navigation.NavigateTo("/familias");
         }
         else if (nuevoModo == ScoutContextMode.Kraal && currentRelative.StartsWith("familias"))
         {
-            Navigation.NavigateTo("/kraal/inscripciones");
+            var usuario = (await AuthState.GetAuthenticationStateAsync()).User;
+            Navigation.NavigateTo(usuario.IsInRole(RolesScout.Secretaria) ? "/secretaria/censo" : "/kraal/inscripciones");
         }
     }
 }

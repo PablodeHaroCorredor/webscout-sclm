@@ -1,0 +1,102 @@
+@if (Historial is { } historial)
+{
+    <section class="ficha-tarjeta">
+        <h2>Periodos de pertenencia</h2>
+        @if (historial.Periodos.Count == 0)
+        {
+            <p>Aún no hay periodos de pertenencia registrados.</p>
+        }
+        else
+        {
+            <ul class="ficha-lista" role="list">
+                @foreach (var periodo in historial.Periodos)
+                {
+                    <li>
+                        <strong>@(periodo.Vigente ? "Periodo vigente" : "Periodo cerrado")</strong>
+                        <dl class="ficha-campos">
+                            <div>
+                                <dt>Fecha de alta</dt>
+                                <dd>@(periodo.FechaAlta?.ToString("dd/MM/yyyy") ?? "Sin confirmar")</dd>
+                            </div>
+                            @if (!periodo.Vigente)
+                            {
+                                <div>
+                                    <dt>Fecha de baja</dt>
+                                    <dd>@(periodo.FechaBaja?.ToString("dd/MM/yyyy") ?? "Sin confirmar")</dd>
+                                </div>
+                            }
+                            <div>
+                                <dt>Origen del alta</dt>
+                                <dd>@periodo.OrigenAlta</dd>
+                            </div>
+                        </dl>
+                        @if (!string.IsNullOrWhiteSpace(periodo.MotivoBaja))
+                        {
+                            <p>Motivo de la baja · @periodo.MotivoBaja</p>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+
+    <details class="ficha-tarjeta ficha-auditoria">
+        <summary>Auditoría de la ficha</summary>
+        <dl class="ficha-campos">
+            <div>
+                <dt>Creación en WebScout</dt>
+                <dd>@Instante(historial.CreacionUtc)</dd>
+            </div>
+            @if (historial.ActualizacionUtc is { } ultima)
+            {
+                <div>
+                    <dt>Última modificación</dt>
+                    <dd>@Instante(ultima)</dd>
+                </div>
+            }
+        </dl>
+        @if (historial.Eventos.Count != 0)
+        {
+            <ul class="ficha-lista" role="list">
+                @foreach (var evento in historial.Eventos)
+                {
+                    <li>
+                        <strong>@Etiqueta(evento.Accion)</strong>
+                        <p>@Instante(evento.RegistradoUtc) · @evento.Origen · @(evento.Actor ?? "Actor sin registrar")</p>
+                        @if (evento.FechaEfectiva is { } fecha)
+                        {
+                            <p>Fecha efectiva · @fecha.ToString("dd/MM/yyyy")</p>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(evento.Detalles))
+                        {
+                            <p>@evento.Detalles</p>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+    </details>
+}
+
+@code {
+    [Parameter] public HistorialCenso? Historial { get; set; }
+
+    private static string Instante(DateTime utc) => utc.AHoraEspana().ToString("dd/MM/yyyy HH:mm");
+
+    private static string Etiqueta(string accion) => accion switch
+    {
+        "SocioAltaRegistrada" => "Alta registrada",
+        "SocioAltaCorregida" => "Fecha de alta corregida",
+        "SocioBaja" or "EducandoBaja" => "Baja",
+        "SocioReactivado" or "EducandoReactivado" => "Reactivación",
+        "EducandoDatosActualizados" => "Datos personales actualizados",
+        "RamaDeRondaActualizada" => "Cambio de rama",
+        "FichaCensoImportada" => "Alta desde ASDE",
+        "FichaCensoActualizadaAsde" => "Ficha actualizada desde ASDE",
+        "TutelaActualizada" => "Tutela actualizada",
+        "NumeroSocioActualizado" => "Número de socio actualizado",
+        "InvitacionTutorCreada" => "Invitación de tutor registrada",
+        "InvitacionTutorAceptada" => "Tutela vinculada por invitación",
+        _ => accion
+    };
+}

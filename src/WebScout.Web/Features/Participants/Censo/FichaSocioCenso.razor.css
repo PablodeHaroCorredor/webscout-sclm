@@ -1,0 +1,213 @@
+.ficha {
+    width: min(100%, 58rem);
+    margin-inline: auto;
+    padding-bottom: 2.5rem;
+    color: var(--scout-text-main);
+    overflow-wrap: anywhere;
+}
+
+.ficha-cabecera {
+    margin-block: 1rem 1.35rem;
+}
+
+.ficha h1 {
+    font-size: clamp(1.5rem, 4vw, 2.25rem);
+    font-weight: 750;
+    line-height: 1.16;
+    letter-spacing: -.025em;
+    margin-block: 0 .65rem;
+}
+
+.ficha ::deep h2 {
+    font-size: 1.075rem;
+    line-height: 1.4;
+    font-weight: 700;
+    margin: 0;
+}
+
+.ficha ::deep p {
+    margin: .3rem 0 0;
+    color: var(--scout-text-body);
+}
+
+.ficha ::deep .mud-button-root,
+.ficha ::deep .ficha-pestana {
+    text-transform: none;
+    letter-spacing: normal;
+    min-height: 44px;
+}
+
+.ficha ::deep .ficha-volver {
+    color: var(--scout-text-body);
+    padding-inline: .5rem .75rem;
+}
+
+.ficha ::deep .ficha-pestanas {
+    background-color: transparent;
+    border-bottom: 1px solid var(--scout-border-strong);
+    box-shadow: none;
+}
+
+.ficha ::deep .ficha-pestana {
+    padding-inline: 1rem;
+    font-weight: 600;
+    color: var(--scout-text-body);
+}
+
+.ficha ::deep .ficha-pestana:hover {
+    background: var(--scout-border-subtle);
+}
+
+.ficha ::deep :focus-visible {
+    outline-color: var(--scout-text-main) !important;
+}
+
+.ficha ::deep .ficha-pestana-activa {
+    color: var(--scout-text-main);
+    font-weight: 700;
+}
+
+.ficha ::deep .ficha-pestana:focus-visible {
+    outline-offset: -3px !important;
+}
+
+.ficha ::deep .ficha-panel {
+    padding-top: 1.15rem;
+}
+
+.ficha-secciones {
+    display: grid;
+    gap: .9rem;
+}
+
+.ficha ::deep .ficha-tarjeta {
+    min-width: 0;
+    padding: clamp(.9rem, 3vw, 1.4rem);
+    background: var(--scout-bg-surface);
+    border: 1px solid var(--scout-border-subtle);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-xs);
+}
+
+.ficha-metadatos,
+.ficha-fila,
+.ficha-acciones {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .55rem .85rem;
+}
+
+.ficha-metadatos {
+    color: var(--scout-text-body);
+    font-size: .95rem;
+}
+
+.ficha-fila {
+    justify-content: space-between;
+}
+
+.ficha-estado {
+    display: inline-flex;
+    align-items: center;
+    padding: .15rem .6rem;
+    border-radius: var(--radius-pill);
+    background: var(--scout-bg-page);
+    color: var(--scout-text-body);
+    border: 1px solid var(--scout-border-subtle);
+    font-size: .8125rem;
+    font-weight: 650;
+}
+
+.estado-vigente {
+    background: var(--state-success-bg);
+    color: var(--state-success-text);
+    border-color: var(--state-success-border);
+}
+
+.estado-pendiente {
+    background: var(--state-warning-bg);
+    color: var(--state-warning-text);
+    border-color: var(--state-warning-border);
+}
+
+.estado-enviado {
+    background: var(--state-info-bg);
+    color: var(--state-info-text);
+    border-color: var(--state-info-border);
+}
+
+.ficha ::deep .ficha-campos {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+    gap: .7rem 1.25rem;
+    margin: .85rem 0 0;
+}
+
+.ficha ::deep dt {
+    color: var(--scout-text-body);
+    font-size: .875rem;
+}
+
+.ficha ::deep dd {
+    margin: .15rem 0 0;
+    font-weight: 600;
+}
+
+.ficha ::deep .ficha-numero {
+    color: var(--scout-text-main);
+    font-size: 1.125rem;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+}
+
+.ficha-editor {
+    display: grid;
+    gap: .65rem;
+    width: min(100%, 25rem);
+    margin-top: .9rem;
+}
+
+.ficha-acciones-pertenencia {
+    margin-top: 1rem;
+}
+
+.ficha ::deep .ficha-lista {
+    list-style: none;
+    padding: 0;
+    margin: .75rem 0 0;
+}
+
+.ficha ::deep .ficha-lista > li {
+    border-top: 1px solid var(--scout-border-subtle);
+    padding-block: .75rem;
+}
+
+.ficha ::deep .ficha-lista > li:last-child {
+    padding-bottom: 0;
+}
+
+.ficha-ronda {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .35rem 1rem;
+}
+
+.ficha-contacto .ficha-acciones {
+    margin-top: .55rem;
+}
+
+.ficha ::deep .ficha-auditoria summary {
+    display: list-item;
+    align-content: center;
+    min-height: 44px;
+    cursor: pointer;
+    font-weight: 700;
+}
+
+@media (max-width: 420px) {
+    .ficha ::deep .ficha-pestana {
+        padding-inline: .55rem;
+        font-size: .875rem;
+    }
+}

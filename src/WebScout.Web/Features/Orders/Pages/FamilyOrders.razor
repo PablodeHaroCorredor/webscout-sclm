@@ -556,7 +556,7 @@
             {
                 _misPedidos = await ServicioPedidos.ObtenerPedidosFamiliaAsync(orgId, _usuarioActualId);
                 _educandosFamilia = await DbContext.Educandos
-                    .Where(e => e.TutorLegalId == _usuarioActualId && e.Activo)
+                    .Where(e => e.Activo && e.Tutelas.Any(t => t.TutorId == _usuarioActualId && t.AccesoPortal))
                     .OrderBy(e => e.Nombre)
                     .ToListAsync();
             }

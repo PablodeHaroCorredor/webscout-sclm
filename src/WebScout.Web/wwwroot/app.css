@@ -601,4 +601,10 @@ body {
     overflow-y: auto !important;
 }
 
+@media (max-width: 600px) {
+    /* Las confirmaciones de la ficha deben dejar libre el enlace de vuelta al censo. */
+    body:has(#ficha-censo) #mud-snackbar-container.mud-snackbar-location-top-right {
+        inset: auto .75rem max(.75rem, env(safe-area-inset-bottom));
+    }
+}
 

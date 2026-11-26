@@ -25,6 +25,7 @@ public class ServicioInscripciones : IServicioInscripciones
     private readonly IServicioOutbox? _servicioOutbox;
     private readonly ILogger<ServicioInscripciones> _logger;
     private readonly IServicioAlcanceSeccion _alcance;
+    private readonly IUsuarioActual? _usuarioActual;
 
     public ServicioInscripciones(
         WebScoutDbContext dbContext,
@@ -32,7 +33,8 @@ public class ServicioInscripciones : IServicioInscripciones
         IAlmacenamientoJustificantes almacenamientoJustificantes,
         ILogger<ServicioInscripciones> logger,
         IServicioAlcanceSeccion alcance,
-        IServicioOutbox? servicioOutbox = null)
+        IServicioOutbox? servicioOutbox = null,
+        IUsuarioActual? usuarioActual = null)
     {
         _dbContext = dbContext;
         _tenantContext = tenantContext;
@@ -40,6 +42,7 @@ public class ServicioInscripciones : IServicioInscripciones
         _logger = logger;
         _alcance = alcance;
         _servicioOutbox = servicioOutbox;
+        _usuarioActual = usuarioActual;
     }
 
     public async Task<InscripcionActividad> InscribirEducandoAsync(
@@ -77,7 +80,9 @@ public class ServicioInscripciones : IServicioInscripciones
             throw new InvalidOperationException("El educando no existe o no pertenece a este grupo scout.");
         }
 
-        if (educando.TutorLegalId != tutorId)
+        if ((_usuarioActual is not null && await _usuarioActual.ObtenerIdAsync() != tutorId) ||
+            !await _dbContext.TutelasEducandos.AnyAsync(t => t.EducandoId == educandoId && t.TutorId == tutorId &&
+            t.AccesoPortal && t.AutorizaActividades))
         {
             throw new InvalidOperationException("No tiene autorización legal sobre el educando seleccionado.");
         }
@@ -110,6 +115,7 @@ public class ServicioInscripciones : IServicioInscripciones
         {
             // Reactivación de inscripción previamente cancelada
             inscripcion = inscripcionExistente;
+            inscripcion.TutorLegalId = tutorId;
             inscripcion.Estado = estadoInicial;
             inscripcion.ImporteEuros = actividad.Precio;
             inscripcion.FechaInscripcionUtc = DateTime.UtcNow;
@@ -185,12 +191,16 @@ public class ServicioInscripciones : IServicioInscripciones
     public async Task<IReadOnlyList<InscripcionActividad>> ObtenerInscripcionesFamiliaAsync(Guid tutorId)
     {
         ValidarTenantActivo();
+        if (_usuarioActual is not null && await _usuarioActual.ObtenerIdAsync() != tutorId)
+        {
+            return [];
+        }
 
         return await _dbContext.Inscripciones
             .AsNoTracking()
             .Include(i => i.Actividad)
             .Include(i => i.Educando)
-            .Where(i => i.TutorLegalId == tutorId)
+            .Where(i => i.TutorLegalId == tutorId && i.Educando.Tutelas.Any(t => t.TutorId == tutorId && t.AccesoPortal))
             .OrderByDescending(i => i.FechaInscripcionUtc)
             .ToListAsync();
     }
@@ -293,7 +303,8 @@ public class ServicioInscripciones : IServicioInscripciones
         var inscripcion = await _dbContext.Inscripciones
             .FirstOrDefaultAsync(i => i.Id == inscripcionId);
 
-        if (inscripcion == null)
+        if (inscripcion == null || (_usuarioActual is not null &&
+            !await EsTitularConAccesoAsync(inscripcion, await _usuarioActual.ObtenerIdAsync())))
         {
             throw new InvalidOperationException("La inscripción no existe o no pertenece a su grupo scout.");
         }
@@ -440,7 +451,8 @@ public class ServicioInscripciones : IServicioInscripciones
             throw new InvalidOperationException("La inscripción no existe o no pertenece a su grupo scout.");
         }
 
-        if (inscripcion.TutorLegalId != tutorId)
+        if ((_usuarioActual is not null && await _usuarioActual.ObtenerIdAsync() != tutorId) ||
+            !await EsTitularConAccesoAsync(inscripcion, tutorId))
         {
             throw new InvalidOperationException("No dispone de permisos para cancelar esta inscripción.");
         }
@@ -451,6 +463,10 @@ public class ServicioInscripciones : IServicioInscripciones
 
         _logger.LogInformation("Inscripción {InscripcionId} cancelada por el tutor {TutorId}.", inscripcionId, tutorId);
     }
+
+    private async Task<bool> EsTitularConAccesoAsync(InscripcionActividad inscripcion, Guid? usuarioId) =>
+        inscripcion.TutorLegalId == usuarioId && await _dbContext.TutelasEducandos.AnyAsync(t =>
+            t.EducandoId == inscripcion.EducandoId && t.TutorId == usuarioId && t.AccesoPortal);
 
     private void ValidarTenantActivo()
     {

@@ -1,0 +1,48 @@
+@page "/activar-tutor"
+@attribute [ExcludeFromInteractiveRouting]
+@layout PublicLayout
+
+<PageTitle>Activar cuenta familiar</PageTitle>
+
+<section class="mx-auto max-w-lg px-6 py-12">
+    <h1 class="mb-4 text-3xl font-bold">Activar cuenta familiar</h1>
+
+    @if (Estado == "activada")
+    {
+        <p class="mb-5">Tu cuenta está activa. Ya puedes entrar con el correo al que llegó la invitación.</p>
+        <a href="/login" class="font-semibold underline">Iniciar sesión</a>
+    }
+    else if (Estado == "no-disponible")
+    {
+        <p>Esta invitación ha caducado, ya se utilizó o pertenece a otro grupo. Solicita un enlace a Secretaría si lo necesitas.</p>
+    }
+    else if (Estado == "contrasena")
+    {
+        <p>Abre de nuevo el enlace de la invitación y escribe la misma contraseña en los dos campos. Utiliza entre 12 y 128 caracteres.</p>
+    }
+    else
+    {
+        <p class="mb-4">Crea la contraseña con la que accederás al portal de familias.</p>
+        <p id="activacion-sin-enlace" hidden>Abre el enlace del correo de invitación para continuar.</p>
+        <form id="activar-cuenta-tutor" method="post" action="/auth/activar-tutor" class="space-y-4">
+            <AntiforgeryToken />
+            <input type="hidden" name="codigo" />
+            <div>
+                <label for="clave-tutor" class="block font-medium">Contraseña</label>
+                <input id="clave-tutor" type="password" name="clave" autocomplete="new-password" minlength="12" maxlength="128"
+                       required class="w-full rounded border px-3 py-2" />
+            </div>
+            <div>
+                <label for="confirmar-clave-tutor" class="block font-medium">Repite la contraseña</label>
+                <input id="confirmar-clave-tutor" type="password" name="confirmacion" autocomplete="new-password" minlength="12" maxlength="128"
+                       required class="w-full rounded border px-3 py-2" />
+            </div>
+            <button type="submit" disabled class="rounded border px-4 py-2 font-semibold">Activar cuenta</button>
+        </form>
+        <script src="@Assets["js/activar-tutor.js"]" defer></script>
+    }
+</section>
+
+@code {
+    [SupplyParameterFromQuery] public string? Estado { get; set; }
+}

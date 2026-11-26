@@ -2,10 +2,12 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.EntityFrameworkCore;
 using WebScout.Web.Features.Audit.Services;
 using WebScout.Web.Features.Identity.Services;
 using WebScout.Web.Features.Inscriptions.Services;
 using WebScout.Web.Features.Inscriptions.Storage;
+using WebScout.Web.Infrastructure.Persistence;
 
 namespace WebScout.Web.Features.Inscriptions.Endpoints;
 
@@ -22,6 +24,7 @@ public static class JustificanteEndpoints
             IAlmacenamientoJustificantes almacenamiento,
             IServicioAuditoria servicioAuditoria,
             IServicioAlcanceSeccion servicioAlcance,
+            WebScoutDbContext db,
             ClaimsPrincipal user) =>
         {
             if (user?.Identity?.IsAuthenticated != true)
@@ -40,7 +43,8 @@ public static class JustificanteEndpoints
             // Acceso: el tutor titular, o quien tenga alcance sobre la sección del educando.
             // La denegación responde igual que un justificante inexistente.
             var userIdStr = user.FindFirstValue(ClaimTypes.NameIdentifier);
-            var esTutor = Guid.TryParse(userIdStr, out var userId) && userId == inscripcion.TutorLegalId;
+            var esTutor = Guid.TryParse(userIdStr, out var userId) && userId == inscripcion.TutorLegalId &&
+                await db.TutelasEducandos.AnyAsync(t => t.EducandoId == inscripcion.EducandoId && t.TutorId == userId && t.AccesoPortal);
             var alcance = esTutor ? null : await servicioAlcance.ObtenerAlcanceAsync();
 
             if (!esTutor && alcance?.PuedeVer(inscripcion.Educando.RamaActual) != true)

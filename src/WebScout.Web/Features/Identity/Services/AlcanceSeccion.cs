@@ -16,6 +16,14 @@ public sealed record AlcanceSeccion(bool EsGlobal, RamaScout? Rama, FuncionSecci
 
     public static AlcanceSeccion DeSeccion(RamaScout rama, FuncionSeccion funcion) => new(false, rama, funcion);
 
+    public bool EsSecretaria { get; init; }
+
+    public bool GestionaCensoAdministrativo => EsGlobal || EsSecretaria;
+
+    public bool GestionaAdmisiones => GestionaCensoAdministrativo || GestionaAlgunaSeccion;
+
+    public bool PuedeGestionarAdmision(RamaScout rama) => EsSecretaria || PuedeGestionar(rama);
+
     /// <summary>Tiene acceso a alguna sección del Kraal.</summary>
     public bool TieneAccesoKraal => EsGlobal || Rama is not null;
 

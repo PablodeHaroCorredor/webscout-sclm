@@ -1,0 +1,543 @@
+@page "/secretaria/censo/{Tipo}/{Id:guid}"
+@attribute [Authorize(Roles = RolesScout.AreaSecretaria)]
+@using MudBlazor
+@using WebScout.Web.Features.Identity.Domain
+@using WebScout.Web.Features.Participants.Components
+@using WebScout.Web.Features.Participants.Domain
+@using WebScout.Web.Features.Participants.ImportarAsde
+@using WebScout.Web.Features.Participants.Services
+@using WebScout.Web.Features.Participants.Tutores
+@inject ServicioCensoSecretaria Censo
+@inject IServicioGestionSeccion Gestion
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+@inject ServicioInvitacionTutor Invitaciones
+@inject NavigationManager Navegacion
+
+<PageTitle>@(_nombre ?? "Ficha del censo")</PageTitle>
+
+<div id="ficha-censo" class="ficha">
+    <MudButton Href="@Volver" Target="_top" data-enhance-nav="false"
+               StartIcon="@Icons.Material.Filled.ArrowBack" Class="ficha-volver">Volver al censo</MudButton>
+
+    <header class="ficha-cabecera">
+        <h1>@(_nombre ?? "Ficha del censo")</h1>
+        @if (_fila is not null || _adulto is not null)
+        {
+            <div class="ficha-metadatos">
+                <span>@(_fila?.Rama.ObtenerNombre() ?? "Adulto")</span>
+                <span class="ficha-estado @(PertenenciaVigente ? "estado-vigente" : "")">@Estado</span>
+            </div>
+        }
+    </header>
+
+    @if (_denegado)
+    {
+        <MudAlert Severity="Severity.Warning">La ficha no está disponible para tu cuenta.</MudAlert>
+    }
+    @if (_ocupado)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" aria-label="Cargando ficha" />
+    }
+    @if (_fila is not null || _adulto is not null)
+    {
+        <MudTabs @bind-ActivePanelIndex="_pestana" Color="Color.Default" SliderColor="Color.Primary"
+                 MinimumTabWidth="4.75rem" Ripple="false"
+                 TabHeaderClass="ficha-pestanas" TabButtonsClass="ficha-pestana" ActiveTabClass="ficha-pestana-activa"
+                 TabPanelsClass="ficha-panel">
+            <MudTabPanel Text="Datos">
+                <div class="ficha-secciones">
+                    @if (_detalle is { } detalle)
+                    {
+                        <section class="ficha-tarjeta">
+                            <div class="ficha-fila">
+                                <h2>Datos personales</h2>
+                                <MudButton Disabled="@_ocupado" OnClick="EditarDatos" Variant="Variant.Outlined"
+                                           StartIcon="@Icons.Material.Filled.Edit">Editar datos personales</MudButton>
+                            </div>
+                            <dl class="ficha-campos">
+                                <div>
+                                    <dt>Fecha de nacimiento</dt>
+                                    <dd>@detalle.Datos.FechaNacimiento.ToString("dd/MM/yyyy")</dd>
+                                </div>
+                                <div>
+                                    <dt>DNI / NIE</dt>
+                                    <dd>@(string.IsNullOrWhiteSpace(detalle.Datos.Dni) ? "Sin registrar" : detalle.Datos.Dni)</dd>
+                                </div>
+                                @if (!string.IsNullOrWhiteSpace(detalle.Datos.Sexo))
+                                {
+                                    <div>
+                                        <dt>Sexo</dt>
+                                        <dd>@detalle.Datos.Sexo</dd>
+                                    </div>
+                                }
+                            </dl>
+                        </section>
+                    }
+                    else if (_adulto is { } adulto)
+                    {
+                        <section class="ficha-tarjeta">
+                            <h2>Datos de contacto</h2>
+                            <dl class="ficha-campos">
+                                <div>
+                                    <dt>Correo electrónico</dt>
+                                    <dd>@(string.IsNullOrWhiteSpace(adulto.Email) ? "Sin registrar" : adulto.Email)</dd>
+                                </div>
+                            </dl>
+                        </section>
+                        @if (adulto.CuentaActiva)
+                        {
+                            <AuthorizeView Roles="@RolesScout.AreaAjustesGrupo">
+                                <section class="ficha-tarjeta ficha-fila">
+                                    <div>
+                                        <h2>Rol de Secretaría</h2>
+                                        <p>@(adulto.EsSecretaria ? "Asignado" : "Sin asignar")</p>
+                                    </div>
+                                    <MudButton Disabled="@_ocupado" OnClick="() => CambiarSecretaria(adulto)" Variant="Variant.Outlined">
+                                        @(adulto.EsSecretaria ? "Revocar rol de Secretaría" : "Asignar rol de Secretaría")
+                                    </MudButton>
+                                </section>
+                            </AuthorizeView>
+                        }
+                    }
+
+                    <section class="ficha-tarjeta">
+                        <div class="ficha-fila">
+                            <div>
+                                <h2>Número de socio ASDE</h2>
+                                @if (!_editandoNumero)
+                                {
+                                    <p class="ficha-numero">@MostrarNumero</p>
+                                }
+                            </div>
+                            @if (!_editandoNumero)
+                            {
+                                <MudButton @ref="_botonNumero" Disabled="@_ocupado" OnClick="EditarNumero"
+                                           aria-label="Editar número de socio">Editar número</MudButton>
+                            }
+                        </div>
+                        @if (_editandoNumero)
+                        {
+                            <div class="ficha-editor">
+                                <MudTextField @bind-Value="_numero" InputId="censo-numero-socio" Label="Número de socio ASDE"
+                                              MaxLength="50" Variant="Variant.Outlined" AutoFocus="true" Immediate="true" Disabled="@_ocupado" />
+                                <div class="ficha-acciones">
+                                    <MudButton Disabled="@_ocupado" OnClick="CerrarEditorNumero">Cancelar</MudButton>
+                                    <MudButton OnClick="() => Ejecutar(() => GuardarNumero(Id))" Disabled="@_ocupado"
+                                               Variant="Variant.Filled" Color="Color.Primary">Guardar número de socio</MudButton>
+                                </div>
+                            </div>
+                        }
+                    </section>
+                </div>
+            </MudTabPanel>
+            <MudTabPanel Text="Pertenencia">
+                <div class="ficha-secciones">
+                    <section class="ficha-tarjeta">
+                        <h2>Situación actual</h2>
+                        <dl class="ficha-campos">
+                            <div>
+                                <dt>Estado</dt>
+                                <dd>@Estado</dd>
+                            </div>
+                            @if (_fila is { } fila)
+                            {
+                                <div>
+                                    <dt>Rama</dt>
+                                    <dd>@fila.Rama.ObtenerNombre()</dd>
+                                </div>
+                            }
+                            @if (PertenenciaVigente)
+                            {
+                                <div>
+                                    <dt>Fecha de alta</dt>
+                                    <dd>@(AltaEfectiva?.ToString("dd/MM/yyyy") ?? "Sin confirmar")</dd>
+                                </div>
+                            }
+                            else if (_fila is { Activo: false } || _historial?.Periodos.Count > 0)
+                            {
+                                <div>
+                                    <dt>Fecha de baja</dt>
+                                    <dd>@((_fila?.Baja ?? _historial?.Periodos.FirstOrDefault()?.FechaBaja)?.ToString("dd/MM/yyyy") ?? "Sin confirmar")</dd>
+                                </div>
+                            }
+                        </dl>
+
+                        <div class="ficha-acciones ficha-acciones-pertenencia">
+                            @if (PertenenciaVigente)
+                            {
+                                <MudButton Disabled="@_ocupado" Variant="Variant.Outlined"
+                                           OnClick="() => CambiarPertenencia(Id, EsAdulto, OperacionPertenencia.RegistrarAlta)">
+                                    @(AltaEfectiva.HasValue ? "Corregir fecha de alta" : "Registrar fecha de alta")
+                                </MudButton>
+                                <MudButton Disabled="@_ocupado" Variant="Variant.Outlined" Color="Color.Error"
+                                           OnClick="() => CambiarPertenencia(Id, EsAdulto, OperacionPertenencia.DarDeBaja)">Dar de baja</MudButton>
+                            }
+                            else
+                            {
+                                <MudButton Disabled="@_ocupado" Variant="Variant.Outlined"
+                                           OnClick="() => CambiarPertenencia(Id, EsAdulto, OperacionPertenencia.Reactivar)">
+                                    @(EsAdulto ? "Abrir periodo de pertenencia" : "Reactivar")
+                                </MudButton>
+                            }
+                        </div>
+                    </section>
+
+                    @if (_fila is { } educando && _detalle is { } datos)
+                    {
+                        <section class="ficha-tarjeta">
+                            <div class="ficha-fila">
+                                <h2>Historial por ronda</h2>
+                                @if (educando.Activo && !_editandoRama)
+                                {
+                                    <MudButton @ref="_botonRama" Disabled="@_ocupado" OnClick="EditarRama">Editar rama de la ronda activa</MudButton>
+                                }
+                            </div>
+                            @if (educando.Activo && _editandoRama)
+                            {
+                                <div class="ficha-editor">
+                                    <MudSelect T="RamaScout" @bind-Value="_rama" Label="Rama de la ronda activa"
+                                               Variant="Variant.Outlined" AutoFocus="true" Disabled="@_ocupado">
+                                        @foreach (var rama in Enum.GetValues<RamaScout>().Where(r => r != RamaScout.Ninguna))
+                                        {
+                                            <MudSelectItem Value="rama">@rama.ObtenerNombre()</MudSelectItem>
+                                        }
+                                    </MudSelect>
+                                    <div class="ficha-acciones">
+                                        <MudButton Disabled="@_ocupado" OnClick="CerrarEditorRama">Cancelar</MudButton>
+                                        <MudButton Disabled="@(_ocupado || _rama == RamaScout.Ninguna)" Variant="Variant.Filled"
+                                                   Color="Color.Primary" OnClick="() => Ejecutar(() => RegistrarRama(Id))">Guardar rama</MudButton>
+                                    </div>
+                                </div>
+                            }
+                            @if (datos.Rondas.Count == 0)
+                            {
+                                <p>No hay rondas registradas.</p>
+                            }
+                            else
+                            {
+                                <ul class="ficha-lista" role="list">
+                                    @foreach (var ronda in datos.Rondas)
+                                    {
+                                        <li class="ficha-ronda"><strong>@ronda.Ronda</strong><span>@ronda.Rama.ObtenerNombre()</span></li>
+                                    }
+                                </ul>
+                            }
+                        </section>
+                    }
+                    <HistorialSocio Historial="_historial" />
+                </div>
+            </MudTabPanel>
+            @if (_fila is { } socio && _detalle is { } tutores)
+            {
+                <MudTabPanel Text="Tutores">
+                    <div class="ficha-secciones">
+                        <section class="ficha-tarjeta">
+                            <div class="ficha-fila">
+                                <h2>Tutores vinculados</h2>
+                                <MudButton Disabled="@_ocupado" OnClick="() => EditarTutela()">Vincular tutor</MudButton>
+                            </div>
+                            @if (tutores.Tutelas.Count == 0)
+                            {
+                                <p>Aún no hay tutores vinculados.</p>
+                            }
+                            else
+                            {
+                                <ul class="ficha-lista" role="list">
+                                    @foreach (var tutela in tutores.Tutelas)
+                                    {
+                                        var cuenta = _adultos.FirstOrDefault(a => a.Id == tutela.TutorId);
+                                        <li class="ficha-fila">
+                                            <div>
+                                                <strong>@(cuenta?.Nombre ?? "Cuenta de tutor")</strong>
+                                                <p>@(tutela.AccesoPortal ? "Acceso al portal" : "Sin acceso al portal")</p>
+                                            </div>
+                                            <MudButton Disabled="@(_ocupado || cuenta?.CuentaActiva != true)"
+                                                       OnClick="() => EditarTutela(cuenta)">Editar permisos</MudButton>
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                        </section>
+                        @if (tutores.ContactosAsde.Count != 0)
+                        {
+                            <section class="ficha-tarjeta">
+                                <h2>Contactos declarados en ASDE</h2>
+                                <p>Verifica la identidad de cada contacto antes de vincular su cuenta.</p>
+                                <ul class="ficha-lista" role="list">
+                                    @foreach (var contacto in tutores.ContactosAsde)
+                                    {
+                                        var vinculado = contacto.TutorVinculadoId.HasValue;
+                                        var invitado = _pendientes.TryGetValue(contacto.Posicion, out var caduca) && caduca > DateTime.UtcNow;
+                                        <li class="ficha-contacto">
+                                            <div class="ficha-fila">
+                                                <strong>@(contacto.Nombre ?? $"Tutor {contacto.Posicion}")</strong>
+                                                <span class="ficha-estado @(vinculado ? "estado-vigente" : invitado ? "estado-enviado" : "estado-pendiente")">
+                                                    @(vinculado ? "Vinculado" : invitado ? "Invitado" : "Pendiente de revisar")
+                                                </span>
+                                            </div>
+                                            @if (!string.IsNullOrWhiteSpace(contacto.Correo))
+                                            {
+                                                <p>@contacto.Correo</p>
+                                            }
+                                            @if (!string.IsNullOrWhiteSpace(contacto.Telefono))
+                                            {
+                                                <p>@contacto.Telefono</p>
+                                            }
+                                            @if (!vinculado && socio.Activo)
+                                            {
+                                                <div class="ficha-acciones">
+                                                    <MudButton Disabled="@_ocupado" OnClick="() => EditarTutela(contacto: contacto)">Vincular cuenta existente</MudButton>
+                                                    <MudButton Disabled="@(_ocupado || invitado)" Variant="Variant.Outlined"
+                                                               OnClick="() => Invitar(Id, contacto)">Crear e invitar</MudButton>
+                                                </div>
+                                            }
+                                        </li>
+                                    }
+                                </ul>
+                            </section>
+                        }
+                    </div>
+                </MudTabPanel>
+            }
+        </MudTabs>
+    }
+</div>
+
+@code {
+    [Parameter] public string Tipo { get; set; } = "";
+    [Parameter] public Guid Id { get; set; }
+    [SupplyParameterFromQuery(Name = "vista")] public string? VistaOrigen { get; set; }
+    [SupplyParameterFromQuery(Name = "pagina")] public int Pagina { get; set; }
+    [SupplyParameterFromQuery(Name = "filas")] public int Filas { get; set; }
+
+    private bool EsAdulto => Tipo == "adultos";
+    private string VistaRetorno => EsAdulto ? "adultos" : VistaOrigen == "bajas" ? "bajas" : "activos";
+    private string Volver => $"/secretaria/censo?vista={VistaRetorno}&pagina={Math.Max(1, Pagina)}&filas={Filas}&fila={Id}";
+    private string? _nombre => _fila?.Nombre ?? _adulto?.Nombre;
+    private bool PertenenciaVigente => _fila?.Activo ?? (_adulto?.PertenenciaVigente == true);
+    private string Estado => _fila is not null
+        ? (PertenenciaVigente ? "Activo" : "Baja")
+        : PertenenciaVigente ? "Pertenencia vigente" : "Sin periodo vigente";
+    private DateOnly? AltaEfectiva => _fila?.AltaEfectiva ?? _adulto?.AltaEfectiva;
+    private string MostrarNumero => _fila?.NumeroSocio ?? _adulto?.NumeroSocio ?? "Sin asignar";
+
+    private bool _ocupado;
+    private bool _denegado;
+    private int _pestana;
+    private FilaCenso? _fila;
+    private DetalleCenso? _detalle;
+    private HistorialCenso? _historial;
+    private AdultoCenso? _adulto;
+    private IReadOnlyList<AdultoCenso> _adultos = [];
+    private bool _editandoNumero;
+    private bool _editandoRama;
+    private bool _restaurarFoco;
+    private MudButton? _botonNumero;
+    private MudButton? _botonRama;
+    private string? _numero;
+    private RamaScout _rama;
+    private IReadOnlyDictionary<int, DateTime> _pendientes = new Dictionary<int, DateTime>();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _denegado = Tipo is not ("educandos" or "adultos");
+        _fila = null;
+        _adulto = null;
+        _detalle = null;
+        _pestana = 0;
+        _editandoNumero = false;
+        _editandoRama = false;
+        if (_denegado) return;
+        await Ejecutar(async () =>
+        {
+            _historial = await Censo.ObtenerHistorialAsync(Id, EsAdulto);
+            if (EsAdulto)
+            {
+                _adulto = (await Censo.ListarAdultosAsync(Id)).SingleOrDefault() ?? throw new KeyNotFoundException();
+            }
+            else
+            {
+                var fila = (await Censo.ListarEducandosAsync(null, Id)).SingleOrDefault() ?? throw new KeyNotFoundException();
+                _detalle = await Censo.ObtenerDetalleAsync(Id);
+                _adultos = await Censo.ListarAdultosAsync();
+                _pendientes = await Invitaciones.InvitacionesPendientesAsync(Id);
+                _fila = fila;
+            }
+        });
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_restaurarFoco) return;
+        _restaurarFoco = false;
+        var boton = _pestana == 0 ? _botonNumero : _botonRama;
+        if (boton is not null) await boton.FocusAsync();
+    }
+
+    private void EditarNumero()
+    {
+        _numero = _fila?.NumeroSocio ?? _adulto?.NumeroSocio;
+        _editandoNumero = true;
+    }
+
+    private void CerrarEditorNumero()
+    {
+        _editandoNumero = false;
+        _restaurarFoco = _pestana == 0;
+    }
+
+    private async Task GuardarNumero(Guid id)
+    {
+        await Censo.GuardarNumeroAsync(id, EsAdulto, _numero);
+
+        if (EsAdulto) _adulto = (await Censo.ListarAdultosAsync(id)).Single();
+        else _fila = (await Censo.ListarEducandosAsync(null, id)).Single();
+        _historial = await Censo.ObtenerHistorialAsync(id, EsAdulto);
+        CerrarEditorNumero();
+        Snackbar.Add("Número de socio guardado.", Severity.Success);
+    }
+
+    private async Task EditarTutela(AdultoCenso? cuenta = null, ContactoTutorAsde? contacto = null)
+    {
+        if (_detalle is not { } datos) return;
+
+        var titulo = cuenta is null ? "Vincular cuenta de tutor" : "Editar permisos del tutor";
+        var dialogo = await Dialogs.ShowAsync<EditarTutelaCensoDialog>(titulo, new DialogParameters<EditarTutelaCensoDialog>
+        {
+            { d => d.EducandoId, Id },
+            { d => d.Cuenta, cuenta },
+            { d => d.Contacto, contacto },
+            { d => d.Adultos, _adultos },
+            { d => d.Tutelas, datos.Tutelas }
+        });
+        if (await dialogo.Result is { Canceled: false })
+        {
+            await Ejecutar(async () =>
+            {
+                _detalle = await Censo.ObtenerDetalleAsync(Id);
+                _historial = await Censo.ObtenerHistorialAsync(Id, false);
+                Snackbar.Add(cuenta is null ? "Tutor vinculado." : "Permisos del tutor guardados.", Severity.Success);
+            });
+        }
+    }
+
+    private async Task Invitar(Guid id, ContactoTutorAsde contacto)
+    {
+        var dialogo = await Dialogs.ShowAsync<InvitarTutorDialog>("Revisar e invitar tutor",
+            new DialogParameters<InvitarTutorDialog> { { d => d.Contacto, contacto } });
+        if (await dialogo.Result is { Canceled: false, Data: DatosInvitacionTutor datos })
+        {
+            await Ejecutar(async () =>
+            {
+                await Invitaciones.InvitarAsync(id, contacto.Posicion, datos, new Uri(Navegacion.BaseUri));
+                _pendientes = await Invitaciones.InvitacionesPendientesAsync(id);
+                _historial = await Censo.ObtenerHistorialAsync(id, false);
+                Snackbar.Add("Invitación registrada.", Severity.Success);
+            });
+        }
+    }
+
+    private void EditarRama()
+    {
+        if (_fila is not { } fila) return;
+        _rama = fila.Rama;
+        _editandoRama = true;
+    }
+
+    private void CerrarEditorRama()
+    {
+        _editandoRama = false;
+        _restaurarFoco = _pestana == 1;
+    }
+
+    private async Task RegistrarRama(Guid id)
+    {
+        await Censo.RegistrarRamaDeRondaActivaAsync(id, _rama);
+
+        _fila = (await Censo.ListarEducandosAsync(null, id)).Single();
+        _detalle = await Censo.ObtenerDetalleAsync(id);
+        _historial = await Censo.ObtenerHistorialAsync(id, false);
+        CerrarEditorRama();
+        Snackbar.Add("Rama de la ronda guardada.", Severity.Success);
+    }
+
+    private async Task EditarDatos()
+    {
+        if (_fila is not { } fila || _detalle is not { } detalle) return;
+        var datos = detalle.Datos;
+        var educando = new Educando { Id = fila.Id, Nombre = datos.Nombre, Apellidos = datos.Apellidos,
+            RamaActual = fila.Rama, FechaNacimiento = datos.FechaNacimiento, Dni = datos.Dni, Sexo = datos.Sexo };
+        var dialogo = await Dialogs.ShowAsync<EditarEducandoKraalDialog>("Editar datos del educando",
+            new DialogParameters<EditarEducandoKraalDialog> { { d => d.Educando, educando } });
+        if (await dialogo.Result is { Canceled: false, Data: DatosEducandoEditables cambios })
+        {
+            await Ejecutar(async () =>
+            {
+                await Gestion.ActualizarDatosAsync(fila.Id, cambios);
+
+                _fila = (await Censo.ListarEducandosAsync(null, fila.Id)).Single();
+                _detalle = await Censo.ObtenerDetalleAsync(fila.Id);
+                _historial = await Censo.ObtenerHistorialAsync(fila.Id, false);
+                Snackbar.Add("Datos guardados.", Severity.Success);
+            });
+        }
+    }
+
+    private async Task CambiarPertenencia(Guid id, bool adulto, OperacionPertenencia operacion)
+    {
+        var titulo = operacion switch
+        {
+            OperacionPertenencia.RegistrarAlta => "Registrar fecha de alta",
+            OperacionPertenencia.DarDeBaja => "Dar de baja",
+            _ => "Abrir periodo de pertenencia"
+        };
+        var dialogo = await Dialogs.ShowAsync<FechasPertenenciaDialog>(titulo, new DialogParameters<FechasPertenenciaDialog>
+        {
+            { d => d.PedirMotivo, operacion == OperacionPertenencia.DarDeBaja },
+            { d => d.FechaInicial, operacion == OperacionPertenencia.RegistrarAlta ? _fila?.AltaEfectiva ?? _adulto?.AltaEfectiva : null }
+        });
+        if (await dialogo.Result is { Canceled: false, Data: FechasPertenenciaDialog.Datos datos })
+        {
+            await Ejecutar(async () =>
+            {
+                await Censo.GestionarPertenenciaAsync(id, adulto, operacion, datos.Fecha, datos.Motivo);
+
+                if (adulto) _adulto = (await Censo.ListarAdultosAsync(id)).Single();
+                else
+                {
+                    _fila = (await Censo.ListarEducandosAsync(null, id)).Single();
+                    if (!_fila.Activo) _editandoRama = false;
+                }
+                _historial = await Censo.ObtenerHistorialAsync(id, adulto);
+                Snackbar.Add("Pertenencia actualizada.", Severity.Success);
+            });
+        }
+    }
+
+    private async Task CambiarSecretaria(AdultoCenso adulto)
+    {
+        var accion = adulto.EsSecretaria ? "Revocar" : "Asignar";
+        if (await Dialogs.ShowMessageBoxAsync(accion + " rol de Secretaría", $"¿{accion} el rol para {adulto.Nombre}?", accion, cancelText: "Cancelar") != true)
+            return;
+        await Ejecutar(async () =>
+        {
+            await Censo.ConfigurarSecretariaAsync(adulto.Id, !adulto.EsSecretaria);
+
+            _adulto = (await Censo.ListarAdultosAsync(adulto.Id)).Single();
+        });
+    }
+
+    private async Task Ejecutar(Func<Task> operacion)
+    {
+        if (_ocupado) return;
+        _ocupado = true;
+        try { await operacion(); }
+        catch (KeyNotFoundException) when (_fila is null && _adulto is null) { _denegado = true; }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or KeyNotFoundException)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally { _ocupado = false; }
+    }
+}

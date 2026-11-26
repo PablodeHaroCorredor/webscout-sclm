@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -15,8 +16,15 @@ public static class DossierEndpoints
         endpoints.MapGet("/api/actividades/{actividadId:guid}/asistencia/csv", async (
             Guid actividadId,
             IServicioDossierAsistencia servicioDossier,
-            IServicioAuditoria servicioAuditoria) =>
+            IServicioAuditoria servicioAuditoria,
+            ClaimsPrincipal usuario) =>
         {
+            if (!usuario.IsInRole(RolesScout.Scouter) && !usuario.IsInRole(RolesScout.Coordinacion) &&
+                !usuario.IsInRole(RolesScout.Administracion))
+            {
+                return Results.NotFound();
+            }
+
             try
             {
                 var csv = await servicioDossier.GenerarCsvAsistenciaAsync(actividadId);
@@ -43,10 +51,7 @@ public static class DossierEndpoints
                 return Results.BadRequest(ex.Message);
             }
         })
-        .RequireAuthorization(policy => policy.RequireRole(
-            RolesScout.Scouter,
-            RolesScout.Coordinacion,
-            RolesScout.Administracion));
+        .RequireAuthorization();
 
         return endpoints;
     }

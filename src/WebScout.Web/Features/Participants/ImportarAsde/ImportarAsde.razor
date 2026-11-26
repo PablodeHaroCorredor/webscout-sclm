@@ -1,0 +1,246 @@
+@page "/secretaria/importar-asde"
+@attribute [Authorize(Roles = RolesScout.AreaSecretaria)]
+@using Microsoft.AspNetCore.Components.Forms
+@using System.Text
+@inject ServicioImportacionAsde Importador
+
+<PageTitle>Importar censo de ASDE</PageTitle>
+
+<MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">Importar censo de ASDE</MudText>
+<MudButton Href="/secretaria/censo" StartIcon="@Icons.Material.Filled.ArrowBack">Volver al censo</MudButton>
+
+<MudPaper Outlined="true" Class="pa-4 my-4">
+    <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-2">Archivos del mismo grupo</MudText>
+    <MudText Class="mb-3">Selecciona las dos exportaciones de la misma fecha. El límite es de 5 MB por CSV.</MudText>
+    <MudStack>
+        <div>
+            <label for="csv-membresias">Membresías</label>
+            <InputFile id="csv-membresias" class="d-block" OnChange="CargarMembresias" accept=".csv,text/csv" disabled="@_ocupado" />
+        </div>
+        <div>
+            <label for="csv-personas">Personas</label>
+            <InputFile id="csv-personas" class="d-block" OnChange="CargarPersonas" accept=".csv,text/csv" disabled="@_ocupado" />
+        </div>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Analizar"
+                   Disabled="@(_ocupado || _membresias is null || _personas is null)">Analizar los CSV</MudButton>
+    </MudStack>
+</MudPaper>
+
+@if (_ocupado)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" aria-label="Procesando importación" Class="mb-3" />
+}
+@if (_error is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-3">@_error</MudAlert>
+}
+@if (_resultado is { } resultado)
+{
+    <MudAlert Severity="Severity.Success" Class="mb-3">
+        Importación aplicada. Altas: @resultado.Altas. Fichas actualizadas: @resultado.Cambios.
+    </MudAlert>
+}
+
+@if (_vista is { } vista)
+{
+    <MudText Typo="Typo.h6" HtmlTag="h2">Vista previa</MudText>
+    <MudText Class="mb-2">
+        Altas: @Contar(EstadoFilaAsde.Alta) · Cambios: @Contar(EstadoFilaAsde.Cambio) · Sin cambios: @Contar(EstadoFilaAsde.SinCambios)
+        · Para revisar: @Contar(EstadoFilaAsde.Revisar)
+    </MudText>
+    <MudText Class="mb-3">
+        Personas sin membresía activa en los CSV: @vista.PersonasSinMembresia · Membresías no activas: @vista.MembresiasInactivas
+    </MudText>
+    @if (vista.Ausencias.Count > 0)
+    {
+        <details class="mb-3">
+            <summary>@vista.Ausencias.Count fichas de ASDE en el censo faltan en la exportación activa</summary>
+            <MudText>Revisa estas fichas en el CRM. La importación conserva su estado.</MudText>
+            <ul>
+                @foreach (var nombre in vista.Ausencias)
+                {
+                    <li>@nombre</li>
+                }
+            </ul>
+        </details>
+    }
+    @if (vista.Incidencias.Count > 0)
+    {
+        <details class="mb-3">
+            <summary>@vista.Incidencias.Count incidencias en los archivos</summary>
+            <ul>
+                @foreach (var incidencia in vista.Incidencias.Take(20))
+                {
+                    <li>@incidencia.Archivo, fila @incidencia.Fila. @incidencia.Motivo</li>
+                }
+            </ul>
+            <a href="@Informe(vista.Incidencias)" download="incidencias-asde.csv">Descargar informe completo</a>
+        </details>
+    }
+
+    <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Class="mb-3">
+        <MudSelect T="EstadoFilaAsde?" @bind-Value="_filtro" Label="Mostrar" Variant="Variant.Outlined" Margin="Margin.Dense">
+            <MudSelectItem T="EstadoFilaAsde?" Value="null">Todas las fichas</MudSelectItem>
+            @foreach (var valor in Enum.GetValues<EstadoFilaAsde>())
+            {
+                <MudSelectItem T="EstadoFilaAsde?" Value="@(valor)">@Etiqueta(valor)</MudSelectItem>
+            }
+        </MudSelect>
+        <MudButton Disabled="@_ocupado" OnClick="SeleccionarMostradas">Seleccionar altas y cambios mostrados</MudButton>
+        <MudButton Disabled="@(_ocupado || _seleccion.Count == 0)" OnClick="() => _seleccion.Clear()">Limpiar selección</MudButton>
+    </MudStack>
+
+    <MudTable Items="FilasMostradas" Breakpoint="Breakpoint.Sm" Hover="true" Striped="true">
+        <HeaderContent>
+            <MudTh>Aplicar</MudTh><MudTh>Persona</MudTh><MudTh>Número de socio</MudTh>
+            <MudTh>Sección</MudTh><MudTh>Resultado</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Aplicar">
+                @if (EsAplicable(context))
+                {
+                    <MudCheckBox T="bool" Value="_seleccion.Contains(context.PersonaId)" Disabled="@_ocupado"
+                                 aria-label="@($"Aplicar {context.Nombre}")" ValueChanged="e => Seleccionar(context.PersonaId, e)" />
+                }
+            </MudTd>
+            <MudTd DataLabel="Persona">@context.Nombre</MudTd>
+            <MudTd DataLabel="Número de socio">@context.NumeroSocio</MudTd>
+            <MudTd DataLabel="Sección">@context.Seccion</MudTd>
+            <MudTd DataLabel="Resultado">
+                <MudText>@Etiqueta(context.Estado)</MudText>
+                @if (context.Observacion is not null)
+                {
+                    <MudText Typo="Typo.body2">@context.Observacion</MudText>
+                }
+                @if (context.Cambios.Count > 0)
+                {
+                    <details>
+                        <summary>Ver datos</summary>
+                        <ul>
+                            @foreach (var cambio in context.Cambios)
+                            {
+                                <li>
+                                    <strong>@cambio.Campo:</strong>
+                                    @if (cambio.Actual is not null)
+                                    {
+                                        <span>@cambio.Actual → </span>
+                                    }
+                                    @(cambio.Propuesto ?? "Sin dato")
+                                </li>
+                            }
+                        </ul>
+                    </details>
+                }
+            </MudTd>
+        </RowTemplate>
+        <NoRecordsContent><MudText>No hay fichas para el filtro seleccionado.</MudText></NoRecordsContent>
+        <PagerContent><MudTablePager RowsPerPageString="Filas por página" /></PagerContent>
+    </MudTable>
+
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Aplicar" Class="mt-3"
+               Disabled="@(_ocupado || _seleccion.Count == 0)">Aplicar selección (@_seleccion.Count)</MudButton>
+}
+
+@code {
+    private IBrowserFile? _membresias;
+    private IBrowserFile? _personas;
+    private VistaImportacionAsde? _vista;
+    private ResultadoImportacionAsde? _resultado;
+    private EstadoFilaAsde? _filtro;
+    private readonly HashSet<Guid> _seleccion = [];
+    private bool _ocupado;
+    private string? _error;
+
+    private IEnumerable<VistaFilaAsde> FilasMostradas =>
+        (_vista?.Filas ?? []).Where(f => _filtro is null || f.Estado == _filtro);
+
+    private void CargarMembresias(InputFileChangeEventArgs args)
+    {
+        _membresias = args.File;
+        LimpiarVista();
+    }
+
+    private void CargarPersonas(InputFileChangeEventArgs args)
+    {
+        _personas = args.File;
+        LimpiarVista();
+    }
+
+    private void LimpiarVista()
+    {
+        _vista = null;
+        _resultado = null;
+        _error = null;
+        _filtro = null;
+        _seleccion.Clear();
+    }
+
+    private Task Analizar() => Ejecutar(async () =>
+    {
+        if (_membresias == null || _personas == null) return;
+        LimpiarVista();
+        _vista = await Importador.PrevisualizarAsync(await LeerArchivo(_membresias), await LeerArchivo(_personas));
+    });
+
+    private Task Aplicar() => Ejecutar(async () =>
+    {
+        if (_vista == null || _seleccion.Count == 0) return;
+        _resultado = await Importador.AplicarAsync(_vista, _seleccion.ToArray());
+        _vista = null;
+        _seleccion.Clear();
+    });
+
+    private async Task Ejecutar(Func<Task> trabajo)
+    {
+        if (_ocupado) return;
+        _ocupado = true;
+        _error = null;
+        try { await trabajo(); }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or KeyNotFoundException)
+        {
+            _error = ex.Message;
+        }
+        catch (IOException)
+        {
+            _error = "No se pudieron leer los CSV. Comprueba el tamaño y vuelve a seleccionar los archivos.";
+        }
+        finally { _ocupado = false; }
+    }
+
+    private static async Task<byte[]> LeerArchivo(IBrowserFile archivo)
+    {
+        if (archivo.Size > ServicioImportacionAsde.LimitePorArchivo)
+            throw new ArgumentException("Cada CSV debe tener un tamaño máximo de 5 MB.");
+        await using var lectura = archivo.OpenReadStream(ServicioImportacionAsde.LimitePorArchivo);
+        using var memoria = new MemoryStream();
+        await lectura.CopyToAsync(memoria);
+        return memoria.ToArray();
+    }
+
+    private int Contar(EstadoFilaAsde estado) => _vista?.Filas.Count(f => f.Estado == estado) ?? 0;
+    private static bool EsAplicable(VistaFilaAsde f) => f.Estado is EstadoFilaAsde.Alta or EstadoFilaAsde.Cambio;
+    private void SeleccionarMostradas() => _seleccion.UnionWith(FilasMostradas.Where(EsAplicable).Select(f => f.PersonaId));
+
+    private void Seleccionar(Guid persona, bool seleccionado)
+    {
+        if (seleccionado) _seleccion.Add(persona);
+        else _seleccion.Remove(persona);
+    }
+
+    private static string Etiqueta(EstadoFilaAsde estado) => estado switch
+    {
+        EstadoFilaAsde.Alta => "Alta",
+        EstadoFilaAsde.Cambio => "Cambio",
+        EstadoFilaAsde.SinCambios => "Sin cambios",
+        _ => "Revisar"
+    };
+
+    private static string Informe(IEnumerable<IncidenciaAsde> incidencias)
+    {
+        var csv = new StringBuilder("\uFEFFArchivo;Fila;Motivo\r\n");
+        foreach (var incidencia in incidencias)
+            csv.Append('"').Append(incidencia.Archivo).Append("\";").Append(incidencia.Fila)
+                .Append(";\"").Append(incidencia.Motivo.Replace("\"", "\"\"")).Append("\"\r\n");
+        return "data:text/csv;charset=utf-8;base64," + Convert.ToBase64String(Encoding.UTF8.GetBytes(csv.ToString()));
+    }
+}

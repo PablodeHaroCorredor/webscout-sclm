@@ -90,9 +90,10 @@ public sealed class ServicioAlcanceSeccion(WebScoutDbContext db, IUsuarioActual 
             return AlcanceSeccion.Global;
         }
 
+        var esSecretaria = roles.Contains(RolesScout.Secretaria);
         if (!roles.Contains(RolesScout.Scouter))
         {
-            return AlcanceSeccion.Ninguno;
+            return AlcanceSeccion.Ninguno with { EsSecretaria = esSecretaria };
         }
 
         var asignacion = await db.AsignacionesSeccion.AsNoTracking()
@@ -100,8 +101,9 @@ public sealed class ServicioAlcanceSeccion(WebScoutDbContext db, IUsuarioActual 
             .Select(a => new { a.Rama, a.Funcion })
             .FirstOrDefaultAsync();
 
-        return asignacion is null || asignacion.Rama == RamaScout.Ninguna
+        var alcance = asignacion is null || asignacion.Rama == RamaScout.Ninguna
             ? AlcanceSeccion.Ninguno
             : AlcanceSeccion.DeSeccion(asignacion.Rama, asignacion.Funcion);
+        return alcance with { EsSecretaria = esSecretaria };
     }
 }

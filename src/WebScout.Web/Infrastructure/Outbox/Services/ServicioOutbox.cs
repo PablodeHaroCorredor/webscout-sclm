@@ -14,15 +14,17 @@ public class ServicioOutbox : IServicioOutbox
     private readonly WebScoutDbContext _dbContext;
     private readonly IServicioEmail _servicioEmail;
     private readonly ILogger<ServicioOutbox> _logger;
+    private readonly ProtectorAvisoActivacion? _protectorActivacion;
 
     public ServicioOutbox(
         WebScoutDbContext dbContext,
         IServicioEmail servicioEmail,
-        ILogger<ServicioOutbox> logger)
+        ILogger<ServicioOutbox> logger, ProtectorAvisoActivacion? protectorActivacion = null)
     {
         _dbContext = dbContext;
         _servicioEmail = servicioEmail;
         _logger = logger;
+        _protectorActivacion = protectorActivacion;
     }
 
     public async Task<MensajeOutbox> EncolarMensajeAsync(
@@ -138,12 +140,14 @@ public class ServicioOutbox : IServicioOutbox
 
             try
             {
+                var protegido = mensaje.TipoEvento == ProtectorAvisoActivacion.TipoEvento;
+                var protector = protegido ? _protectorActivacion ?? throw new InvalidOperationException("Protección de avisos no disponible.") : null;
                 await _servicioEmail.EnviarEmailAsync(
                     destinatarioEmail: mensaje.DestinatarioEmail,
                     destinatarioNombre: mensaje.DestinatarioNombre,
                     asunto: mensaje.Asunto,
-                    cuerpoHtml: mensaje.CuerpoHtml,
-                    cuerpoTextoPlano: mensaje.CuerpoTextoPlano,
+                    cuerpoHtml: protector?.Leer(mensaje.CuerpoHtml) ?? mensaje.CuerpoHtml,
+                    cuerpoTextoPlano: protector?.Leer(mensaje.CuerpoTextoPlano) ?? mensaje.CuerpoTextoPlano,
                     remitenteNombre: mensaje.RemitenteNombre,
                     replyToEmail: mensaje.ReplyToEmail,
                     messageId: mensaje.ClaveDeduplicacion,

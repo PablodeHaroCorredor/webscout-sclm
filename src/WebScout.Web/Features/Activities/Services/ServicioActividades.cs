@@ -52,7 +52,7 @@ public class ServicioActividades : IServicioActividades
         // 1. Identificar las ramas en las que la familia tiene educandos activos
         var ramasFamilia = await _db.Educandos
             .AsNoTracking()
-            .Where(e => e.TutorLegalId == tutorId && e.Activo)
+            .Where(e => e.Activo && e.Tutelas.Any(t => t.TutorId == tutorId && t.AccesoPortal))
             .Select(e => e.RamaActual)
             .Distinct()
             .ToListAsync();

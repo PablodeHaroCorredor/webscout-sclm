@@ -37,7 +37,7 @@
             @if (EducandosDisponibles.Count == 0)
             {
                 <MudAlert Severity="Severity.Warning" Dense="true">
-                    No tienes educandos dados de alta en las ramas convocadas para esta actividad (@RamasConvocadasTexto).
+                    Tu cuenta no puede autorizar la inscripción de ningún educando de las ramas convocadas (@RamasConvocadasTexto).
                 </MudAlert>
             }
             else
@@ -153,7 +153,8 @@
     private bool _enviando = false;
 
     private List<Educando> EducandosDisponibles =>
-        EducandosFamilia.Where(e => Actividad.AplicaARama(e.RamaActual)).ToList();
+        EducandosFamilia.Where(e => Actividad.AplicaARama(e.RamaActual) &&
+            e.Tutelas.Any(t => t.TutorId == TutorId && t.AccesoPortal && t.AutorizaActividades)).ToList();
 
     private string RamasConvocadasTexto =>
         Actividad.RamasDestinatarias.Count == 0 

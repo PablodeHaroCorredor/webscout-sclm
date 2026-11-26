@@ -1,0 +1,35 @@
+<MudDialog>
+    <DialogContent>
+        <MudDatePicker @bind-Date="_fecha" Label="Fecha efectiva" Variant="Variant.Outlined"
+                       MaxDate="DateTime.UtcNow.AHoraEspana().Date" Required="true" />
+        @if (PedirMotivo)
+        {
+            <MudTextField @bind-Value="_motivo" Label="Motivo de la baja" Variant="Variant.Outlined" Required="true" MaxLength="500" Lines="3" Class="mt-3" />
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Cancel()">Cancelar</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="@(_fecha is null || (PedirMotivo && string.IsNullOrWhiteSpace(_motivo)))"
+                   OnClick="Guardar">Confirmar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+    [Parameter] public bool PedirMotivo { get; set; }
+    [Parameter] public DateOnly? FechaInicial { get; set; }
+
+    private DateTime? _fecha;
+    private string? _motivo;
+
+    protected override void OnInitialized() =>
+        _fecha = FechaInicial?.ToDateTime(TimeOnly.MinValue) ?? DateTime.UtcNow.AHoraEspana().Date;
+
+    private void Guardar()
+    {
+        if (_fecha is { } fecha && (!PedirMotivo || !string.IsNullOrWhiteSpace(_motivo)))
+            Dialog.Close(DialogResult.Ok(new Datos(DateOnly.FromDateTime(fecha), _motivo)));
+    }
+
+    public sealed record Datos(DateOnly Fecha, string? Motivo);
+}
