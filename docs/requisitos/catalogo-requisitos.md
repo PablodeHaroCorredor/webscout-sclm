@@ -26,9 +26,9 @@ Fuente en la base: C01 153–237; C05 274–297; D10 Crear las cuentas. Véase e
 
 Prioridad: **P0**. Naturaleza: Paridad.
 
-Se distinguirán Administración, Coordinación, Scouter, Familia y Educando mayor de edad. Las capacidades de publicación, revisión, pedidos y configuración se evaluarán de forma independiente.
+Se distinguen Administración, Coordinación, Scouter, Familia y Secretaría en el grupo, y SuperAdmin en el ámbito federativo. Coordinador de sección es una función asignada al Scouter en su rama. El perfil de educando mayor de edad y el rol de Tesorería quedan sujetos a las decisiones del piloto. Las capacidades de publicación, revisión, pedidos y configuración se evalúan de forma independiente. [Matriz de roles y permisos](../architecture/matriz-roles-y-permisos.md) · [Decisiones DC04 y DC12–DC17](../planificacion/decisiones-y-riesgos.md#registro-de-decisiones)
 
-**Aceptación:** La matriz de permisos de la sección 3 se verifica en servidor y produce el mismo resultado al invocar directamente la operación.
+**Aceptación:** Los permisos acordados se verifican en servidor sobre la cuenta, la organización y el recurso, también al invocar directamente la operación.
 
 Fuente en la base: C01 153–237, 294–381. Véase el [inventario de fuentes](../referencias/fuentes.md).
 
@@ -46,7 +46,7 @@ Fuente en la base: C03 6–30; C14 397–425. Véase el [inventario de fuentes](
 
 Prioridad: **P0**. Naturaleza: Paridad.
 
-Administración podrá conceder y revocar a Scouters revisión de documentos, publicación pública directa y gestión de pedidos. El último permiso abarca los pedidos del grupo completo.
+Administración podrá conceder y revocar facultades de revisión de documentos, publicación pública directa y gestión de pedidos. Cada facultad tendrá un alcance explícito de acuerdo con las reglas del recurso. El piloto contempla la gestión de pedidos del coordinador en su rama. La ampliación a otros perfiles o ámbitos se acuerda en DC13 y DC17. [Pedidos por sección, #71](https://github.com/PablodeHaroCorredor/webscout-sclm/issues/71) · [Registro de decisiones](../planificacion/decisiones-y-riesgos.md#registro-de-decisiones)
 
 **Aceptación:** Revocar revisión impide abrir documentos de otras cuentas en la siguiente operación. Conceder pedidos no abre solicitudes de ingreso ni autorizaciones.
 

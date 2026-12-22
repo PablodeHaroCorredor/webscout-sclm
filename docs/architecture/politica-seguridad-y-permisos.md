@@ -17,24 +17,13 @@ Administración y Coordinación tienen alcance global de gestión del grupo dent
 
 ## Matriz funcional
 
-| Acción | Familia o adulto | Scouter | Coordinación | Administración |
-| --- | --- | --- | --- | --- |
-| Leer comunicaciones y fotos | Audiencia propia | Audiencia y autoría propia | Grupo completo | Grupo completo |
-| Editar contenido privado | No | Propio | Todo | Todo |
-| Revisar respuestas ajenas | No | Concesión individual y sección responsable | Todas | Todas |
-| Gestionar solicitudes y altas | No | No | Sí | Sí |
-| Gestionar pedidos ajenos | No | Concesión para todos los pedidos del grupo | Sí | Sí |
-| Publicar noticias públicas | No | Concesión individual | Sí | Sí |
-| Conceder facultades sensibles | No | No | No por defecto | Sí |
-| Consultar auditoría global | No | No | No por defecto | Sí |
-
-El Scouter con publicación pública directa no obtiene por ello edición de noticias públicas ajenas o ya publicadas. Crear borrador, publicar y gestionar el conjunto son facultades distintas.
+La [matriz de roles y permisos del piloto](matriz-roles-y-permisos.md) recoge la propuesta por acción, perfil y recurso, incluidas las decisiones que aún debe confirmar el grupo. Crear un borrador, publicar y gestionar contenido ajeno son facultades distintas y se comprueban por separado.
 
 ## Archivos y vínculos
 
 `ReadCommunication`, `EditOwnContent`, `ReviewActivityResponse`, `ManageOrders`, `PublishPublicNews`, `ManageGroupSettings` y `ManageSensitiveGrants` serán políticas explícitas. Las descargas se autorizan mediante el vínculo de archivo y su recurso, no mediante la coincidencia de hash ni un ID opaco.
 
-El propietario puede consultar su expediente. Un revisor solo abre las respuestas de sus secciones responsables; un registro histórico general sin alcance suficiente queda para gestión global. La concesión de pedidos permite gestionar los pedidos del grupo, sin abrir solicitudes de ingreso u otros formularios.
+El propietario puede consultar su expediente. Un revisor abre las respuestas de las secciones bajo su responsabilidad. Los registros históricos generales requieren la facultad de gestión del grupo. Pedidos, admisiones y otros trámites tienen permisos propios. Para pedidos se aplica el ámbito autorizado a la operación, al comprobante y a la exportación. [Pedidos por sección, #71](https://github.com/PablodeHaroCorredor/webscout-sclm/issues/71)
 
 Los originales, miniaturas y versiones anteriores usan el mismo control. La respuesta privada será no-store y noindex. Las proyecciones y CSV respetarán el permiso y limitarán campos; las denegaciones evitarán confirmar la existencia de recursos ajenos.
 

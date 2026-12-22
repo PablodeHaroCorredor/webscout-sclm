@@ -42,6 +42,7 @@ Este índice organiza la documentación de arranque por responsabilidad. Todos l
 | [Arquitectura modular de la web scout](architecture/arquitectura-modular.md) | Capas, dependencias, transacciones y composición del monolito. | Responsable técnico |
 | [Modelo organizativo y de participantes](architecture/modelo-organizativo.md) | Diferencia entre grupo, sección, cuenta y participante declarado. | Responsable técnico |
 | [Política de seguridad y permisos por recurso](architecture/politica-seguridad-y-permisos.md) | Autorización efectiva, concesiones, revocación y pruebas negativas. | Responsable técnico |
+| [Matriz de roles y permisos](architecture/matriz-roles-y-permisos.md) | Propuesta por acción y ámbito, preguntas abiertas y diferencias con el código. | Producto y equipo directivo |
 | [Política de ciclo de vida y versiones](architecture/politica-ciclo-vida-y-versiones.md) | Estados, archivo, correcciones, papelera y eliminación física. | Responsable técnico |
 | [Política de auditoría funcional](architecture/politica-auditoria-funcional.md) | Eventos mínimos de negocio separados de logs y versiones documentales. | Responsable técnico |
 | [Modelo de datos y contratos de integridad](architecture/modelo-datos.md) | Agregados, claves, versiones, importes y referencias compartidas. | Responsable técnico |
@@ -52,7 +53,7 @@ Este índice organiza la documentación de arranque por responsabilidad. Todos l
 
 | Documento | Propósito | Responsable propuesto |
 | --- | --- | --- |
-| [Decisiones de arranque riesgos y responsabilidades](planificacion/decisiones-y-riesgos.md) | Registro único de DC01 a DC10 y riesgos que condicionan las entregas. | Responsable de producto |
+| [Decisiones de arranque riesgos y responsabilidades](planificacion/decisiones-y-riesgos.md) | Acuerdos, decisiones pendientes y riesgos que condicionan las entregas. | Responsable de producto |
 | [Plan de entregas y backlog inicial](planificacion/plan-entregas-y-backlog.md) | Fases E0 a E5, épicas, primeras tareas y condiciones de cierre. | Responsable de producto |
 
 ### Diseño
