@@ -1,0 +1,12 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "webscout-web",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": ["run", "--project", "src/WebScout.Web/WebScout.Web.csproj", "--launch-profile", "http"],
+      "port": 5145,
+      "url": "http://lestonnac.localhost:5145"
+    }
+  ]
+}
