@@ -33,6 +33,8 @@ Este índice organiza la documentación de arranque por responsabilidad. Todos l
 | --- | --- | --- |
 | [Definición del MVP y alcance operativo](producto/definicion-mvp-piloto.md) | Alcance formal, 4 módulos clave, salidas de campamento y exclusiones del MVP con Lestonnac 330. | Producto y Kraal |
 | [Visión alcance y piloto de la web scout](producto/vision-alcance-y-mvp.md) | Objetivo general, actores, alcance inicial y medidas de éxito. | Promotor y Coordinación |
+| [Estudio de mercado de plataformas para asociaciones y grupos scout](producto/estudio-mercado-plataformas-asociaciones-scout.md) | Competidores, estructura funcional, precios públicos, oportunidades y validación del encaje con SCLM. | Producto y Coordinación |
+| [Análisis funcional y estructural de ClubHelix](producto/analisis-funcional-estructural-clubhelix.md) | Referente seleccionado, demo y trial Standard, ensayo familiar sintético y comparación con el piloto. | Producto y Coordinación |
 
 ### Arquitectura y políticas
 
