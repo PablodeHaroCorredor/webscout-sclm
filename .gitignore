@@ -36,6 +36,7 @@ coverage*.cobertura.xml
 
 ## Environment, Secrets & Local Overrides
 .env
+.env.demo
 .env.local
 .env.*.local
 appsettings.*.local.json

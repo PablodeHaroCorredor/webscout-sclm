@@ -94,6 +94,12 @@ El directorio `.agents/skills/` contiene runbooks especializados para el desarro
 
 ---
 
+## 🔗 Demostración temporal por enlace
+
+Para compartir una copia aislada con personas invitadas, seguir la [guía del Quick Tunnel](docs/deployment/demo-quick-tunnel.md). La persona que prueba la aplicación solo necesita un navegador.
+
+---
+
 ## 📦 Control de Versiones en GitHub
 
 Para sincronizar con el repositorio personal en GitHub:

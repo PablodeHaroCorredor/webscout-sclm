@@ -64,6 +64,14 @@
                 }
             }
 
+            @if (Entorno.IsEnvironment("Demo"))
+            {
+                <MudAlert Severity="Severity.Info" Class="mb-4" Dense="true">
+                    Esta demostración usa datos ficticios. Elige un perfil para probar la aplicación.
+                </MudAlert>
+            }
+            else
+            {
             <!-- Formulario Estándar HTML POST hacia el endpoint /auth/login para emitir la cookie de Identity -->
             <form action="/auth/login" method="post">
                 <input type="hidden" name="returnUrl" value="@ReturnUrl" />
@@ -132,12 +140,13 @@
                     Iniciar Sesión
                 </MudButton>
             </form>
+            }
 
-            <!-- Acceso Rápido: solo en Development (el endpoint /auth/quick-login no existe en otros entornos) -->
-            @if (Entorno.IsDevelopment())
+            <!-- Acceso rápido solo para datos sintéticos en Development o Demo. -->
+            @if (Entorno.IsDevelopment() || Entorno.IsEnvironment("Demo"))
             {
             <MudExpansionPanels Elevation="0" Outlined="true" Class="mt-5 rounded-lg" Style="border-color: #E2E8F0;">
-                <MudExpansionPanel Text="Accesos Rápidos de Prueba (Entorno Local)" Icon="@Icons.Material.Filled.Speed">
+                <MudExpansionPanel Text="Perfiles de prueba" Icon="@Icons.Material.Filled.Speed" Expanded="true">
                     <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-3">
                         Haga clic sobre cualquiera de los perfiles disponibles para este subdominio para iniciar sesión automáticamente:
                     </MudText>
@@ -187,7 +196,7 @@
                             </MudButton>
                         </div>
                     }
-                    else
+                    else if (Entorno.IsDevelopment())
                     {
                         <!-- Dominio Central / Federación -->
                         <div class="d-flex flex-column gap-2">

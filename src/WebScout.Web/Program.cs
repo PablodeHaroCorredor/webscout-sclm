@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection;
 using MudBlazor.Services;
 using WebScout.Web.Components;
 using WebScout.Web.Features.Activities;
@@ -17,6 +18,14 @@ using WebScout.Web.Infrastructure.Security;
 using WebScout.Web.Infrastructure.Tenancy;
 
 var builder = WebApplication.CreateBuilder(args);
+
+if (builder.Environment.IsEnvironment("Demo"))
+{
+    var directorioClaves = Path.Combine(builder.Environment.ContentRootPath, "App_Data", "claves-proteccion");
+    Directory.CreateDirectory(directorioClaves);
+    builder.Services.AddDataProtection()
+        .PersistKeysToFileSystem(new DirectoryInfo(directorioClaves));
+}
 
 // Add services to the container.
 builder.Services.AddRazorComponents()
@@ -83,7 +92,11 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
-app.UseHttpsRedirection();
+// Cloudflare termina TLS en la demo; el puerto HTTP del contenedor solo existe en la red privada.
+if (!app.Environment.IsEnvironment("Demo"))
+{
+    app.UseHttpsRedirection();
+}
 
 // Middleware de resolución de grupo scout por subdominio
 app.UseScoutTenancy();

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -21,6 +22,7 @@ public static class DatabaseInitializer
         var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<RolScout>>();
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<UsuarioScout>>();
         var entorno = scope.ServiceProvider.GetRequiredService<IHostEnvironment>();
+        var configuracion = scope.ServiceProvider.GetRequiredService<IConfiguration>();
 
         try
         {
@@ -38,15 +40,22 @@ public static class DatabaseInitializer
                 }
             }
 
-            // Los grupos, cuentas (contraseña conocida y SuperAdmin incluidos), educandos y actividades de
-            // demostración solo se siembran en Development. En otros entornos serían cuentas con credenciales
-            // públicas y datos ficticios mezclados con los reales.
-            if (!entorno.IsDevelopment())
+            // Los datos sintéticos solo se siembran en Development y en la demo aislada.
+            if (!entorno.IsDevelopment() && !entorno.IsEnvironment("Demo"))
             {
                 logger.LogInformation(
                     "Entorno {Entorno}: se omite el seed de datos de demostración.", entorno.EnvironmentName);
                 return;
             }
+
+            var passwordDemo = entorno.IsEnvironment("Demo")
+                ? configuracion["Demo:Password"]
+                : "Scout123!";
+            if (entorno.IsEnvironment("Demo") && (string.IsNullOrWhiteSpace(passwordDemo) || passwordDemo.Length < 16))
+            {
+                throw new InvalidOperationException("La demo requiere una contraseña aleatoria de al menos 16 caracteres.");
+            }
+            passwordDemo ??= string.Empty;
 
             // 1. Seed inicial de los dos grupos scout de referencia (Lestonnac 330 y San Vicente 412)
             var lestonnacId = Guid.Parse("11111111-1111-1111-1111-111111111111");
@@ -94,20 +103,23 @@ public static class DatabaseInitializer
             }
 
             // 3. Seed de SuperAdmin Federativo (SCLM / Desarrolladores)
-            await SeedDemoUserAsync(userManager, logger, Guid.Empty, "superadmin@scoutsclm.org", "Administrador Federación SCLM", "00000000T", RolesScout.SuperAdmin, RamaScout.Ninguna);
+            if (entorno.IsDevelopment())
+            {
+                await SeedDemoUserAsync(userManager, logger, Guid.Empty, "superadmin@scoutsclm.org", "Administrador Federación SCLM", "00000000T", RolesScout.SuperAdmin, RamaScout.Ninguna, passwordDemo);
+            }
 
             // 4. Seed de Usuarios Demo para el Grupo Piloto (Lestonnac 330)
-            var garciaUser = await SeedDemoUserAsync(userManager, logger, lestonnacId, "familia.garcia@scoutslestonnac.es", "Familia García Pérez", "12345678Z", RolesScout.Familia, RamaScout.Ninguna);
-            var elenaUser = await SeedDemoUserAsync(userManager, logger, lestonnacId, "scouter.manada@scoutslestonnac.es", "Elena Akela", "87654321A", RolesScout.Scouter, RamaScout.Manada);
+            var garciaUser = await SeedDemoUserAsync(userManager, logger, lestonnacId, "familia.garcia@scoutslestonnac.es", "Familia García Pérez", "12345678Z", RolesScout.Familia, RamaScout.Ninguna, passwordDemo);
+            var elenaUser = await SeedDemoUserAsync(userManager, logger, lestonnacId, "scouter.manada@scoutslestonnac.es", "Elena Akela", "87654321A", RolesScout.Scouter, RamaScout.Manada, passwordDemo);
             if (elenaUser != null && !await userManager.IsInRoleAsync(elenaUser, RolesScout.Familia))
             {
                 await userManager.AddToRoleAsync(elenaUser, RolesScout.Familia);
             }
-            await SeedDemoUserAsync(userManager, logger, lestonnacId, "coordinador@scoutslestonnac.es", "Roberto Coordinador", "45678901B", RolesScout.Coordinacion, RamaScout.Ninguna);
+            await SeedDemoUserAsync(userManager, logger, lestonnacId, "coordinador@scoutslestonnac.es", "Roberto Coordinador", "45678901B", RolesScout.Coordinacion, RamaScout.Ninguna, passwordDemo);
 
             // 5. Seed de Usuarios Demo para el Grupo de Contraste (San Vicente 412)
-            var lopezUser = await SeedDemoUserAsync(userManager, logger, sanVicenteId, "familia.lopez@scoutssanvicente.org", "Familia López Ruiz", "23456789C", RolesScout.Familia, RamaScout.Ninguna);
-            var davidUser = await SeedDemoUserAsync(userManager, logger, sanVicenteId, "scouter.tropa@scoutssanvicente.org", "David Baloo", "98765432D", RolesScout.Scouter, RamaScout.Tropa);
+            var lopezUser = await SeedDemoUserAsync(userManager, logger, sanVicenteId, "familia.lopez@scoutssanvicente.org", "Familia López Ruiz", "23456789C", RolesScout.Familia, RamaScout.Ninguna, passwordDemo);
+            var davidUser = await SeedDemoUserAsync(userManager, logger, sanVicenteId, "scouter.tropa@scoutssanvicente.org", "David Baloo", "98765432D", RolesScout.Scouter, RamaScout.Tropa, passwordDemo);
 
             // 5b. Asignaciones de sección del Kraal: Elena coordina Manada; David es scouter de Tropa
             await SeedAsignacionSeccionAsync(db, elenaUser, RamaScout.Manada, FuncionSeccion.Coordinador);
@@ -125,6 +137,10 @@ public static class DatabaseInitializer
         catch (Exception ex)
         {
             logger.LogWarning("Advertencia durante la inicialización de base de datos ({Message}).", ex.Message);
+            if (entorno.IsEnvironment("Demo"))
+            {
+                throw;
+            }
         }
     }
 
@@ -324,7 +340,8 @@ public static class DatabaseInitializer
         string nombreCompleto,
         string dni,
         string rol,
-        RamaScout rama)
+        RamaScout rama,
+        string password)
     {
         var existingUser = await userManager.Users.IgnoreQueryFilters().FirstOrDefaultAsync(u => u.OrganizacionId == organizacionId && u.NormalizedEmail == email.ToUpperInvariant());
         if (existingUser != null)
@@ -346,7 +363,7 @@ public static class DatabaseInitializer
             FechaCreacionUtc = DateTime.UtcNow
         };
 
-        var result = await userManager.CreateAsync(user, "Scout123!");
+        var result = await userManager.CreateAsync(user, password);
         if (result.Succeeded)
         {
             await userManager.AddToRoleAsync(user, rol);

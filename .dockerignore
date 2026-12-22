@@ -1,0 +1,12 @@
+.git
+.env
+.env.*
+**/bin
+**/obj
+**/node_modules
+**/App_Data
+**/TestResults
+.claude
+scratch
+secrets.json
+**/appsettings.*.local.json

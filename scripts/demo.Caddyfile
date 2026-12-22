@@ -1,0 +1,5 @@
+:8080 {
+    reverse_proxy web:8080 {
+        header_up X-Tenant-Slug lestonnac
+    }
+}

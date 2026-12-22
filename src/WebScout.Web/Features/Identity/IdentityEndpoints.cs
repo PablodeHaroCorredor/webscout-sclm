@@ -24,7 +24,8 @@ public static class IdentityEndpoints
             [FromForm] string? returnUrl,
             SignInManager<UsuarioScout> signInManager,
             UserManager<UsuarioScout> userManager,
-            ITenantContext tenantContext) =>
+            ITenantContext tenantContext,
+            IHostEnvironment entorno) =>
         {
             var normalizedEmail = email.ToUpperInvariant();
             var user = await userManager.Users
@@ -36,6 +37,12 @@ public static class IdentityEndpoints
             }
 
             var esSuperAdmin = await userManager.IsInRoleAsync(user, RolesScout.SuperAdmin);
+            if (entorno.IsEnvironment("Demo") &&
+                (esSuperAdmin || tenantContext.CurrentTenantId == Guid.Empty ||
+                 user.OrganizacionId != tenantContext.CurrentTenantId))
+            {
+                return Results.NotFound();
+            }
             if (!esSuperAdmin && tenantContext.CurrentTenantId != Guid.Empty && user.OrganizacionId != tenantContext.CurrentTenantId)
             {
                 return Results.Redirect($"/login?error=wrong_tenant&returnUrl={Uri.EscapeDataString(returnUrl ?? "/")}");
@@ -53,10 +60,9 @@ public static class IdentityEndpoints
             return Results.Redirect($"/login?error=invalid_credentials&returnUrl={Uri.EscapeDataString(returnUrl ?? "/")}");
         }).DisableAntiforgery(); // Permite envío desde formulario estándar de Blazor SSR
 
-        // El acceso rápido sin contraseña solo existe en Development: en cualquier otro
-        // entorno la ruta no se registra (404) y no puede usarse para suplantar cuentas.
+        // Demo usa cuentas sintéticas aisladas y bloquea la cuenta federativa.
         var entorno = app.ServiceProvider.GetRequiredService<IHostEnvironment>();
-        if (entorno.IsDevelopment())
+        if (entorno.IsDevelopment() || entorno.IsEnvironment("Demo"))
         {
             MapAccesoRapidoDesarrollo(group);
         }
@@ -79,7 +85,8 @@ public static class IdentityEndpoints
             [FromQuery] string? returnUrl,
             SignInManager<UsuarioScout> signInManager,
             UserManager<UsuarioScout> userManager,
-            ITenantContext tenantContext) =>
+            ITenantContext tenantContext,
+            IHostEnvironment entorno) =>
         {
             var normalizedEmail = email.ToUpperInvariant();
             var user = await userManager.Users
@@ -91,6 +98,12 @@ public static class IdentityEndpoints
             }
 
             var esSuperAdmin = await userManager.IsInRoleAsync(user, RolesScout.SuperAdmin);
+            if (entorno.IsEnvironment("Demo") &&
+                (esSuperAdmin || tenantContext.CurrentTenantId == Guid.Empty ||
+                 user.OrganizacionId != tenantContext.CurrentTenantId))
+            {
+                return Results.NotFound();
+            }
             if (!esSuperAdmin && tenantContext.CurrentTenantId != Guid.Empty && user.OrganizacionId != tenantContext.CurrentTenantId)
             {
                 return Results.Redirect($"/login?error=wrong_tenant&returnUrl={Uri.EscapeDataString(returnUrl ?? "/")}");

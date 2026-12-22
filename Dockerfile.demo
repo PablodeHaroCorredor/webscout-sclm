@@ -1,0 +1,24 @@
+FROM node:24-alpine AS estilos
+WORKDIR /estilos
+COPY src/WebScout.Web/package.json src/WebScout.Web/package-lock.json ./
+RUN npm ci
+COPY src/WebScout.Web/Styles ./Styles
+COPY src/WebScout.Web/Components/Layout/PublicLayout.razor ./Components/Layout/
+COPY src/WebScout.Web/Components/Pages/Home.razor ./Components/Pages/
+COPY src/WebScout.Web/Components/Publico ./Components/Publico
+RUN mkdir -p wwwroot/css && npm run css
+
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS compilacion
+WORKDIR /codigo
+COPY . .
+COPY --from=estilos /estilos/wwwroot/css/publico.css src/WebScout.Web/wwwroot/css/publico.css
+RUN dotnet restore src/WebScout.Web/WebScout.Web.csproj
+RUN dotnet publish src/WebScout.Web/WebScout.Web.csproj -c Release -o /publicado --no-restore
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
+WORKDIR /app
+COPY --from=compilacion /publicado .
+RUN mkdir -p /app/App_Data && chown -R app:app /app/App_Data
+USER app
+EXPOSE 8080
+ENTRYPOINT ["dotnet", "WebScout.Web.dll"]
